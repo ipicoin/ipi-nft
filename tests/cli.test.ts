@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createServer } from "node:http";
 import { promisify } from "node:util";
-import { CONTRACT_NAME, CONTRACT_VERSION, hashHex, PROTOCOL } from "../sdk/core.js";
+import { CONTRACT_NAME, CONTRACT_VERSION, hashHex, MAX_ACTION_CALLBACK_BYTES, PROTOCOL } from "../sdk/core.js";
 import { bytes, png, vector as v } from "./helpers.js";
 const cli = resolve("dist/sdk/cli.js");
 const run = (...args: string[]) => execFileSync(process.execPath, [cli, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -115,4 +115,31 @@ test("CLI creates action requests and verifies chip proof before emitting unsign
       assert.throws(() => run("action-message", "--request", request, "--public-key", v.publicKey, "--signature", signature, "--format", "compact", "--out", join(dir,"bad.json")), /altered/);
     }
   } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test("action CLI can prepare the largest supported callback and rejects the next byte", async () => {
+  const { sign } = await import("./helpers.js");
+  const dir = mkdtempSync(join(tmpdir(), "ipi-action-bounds-"));
+  try {
+    const input = join(dir, "intent.json");
+    const request = join(dir, "request.json");
+    const output = join(dir, "execute.json");
+    const callback = Buffer.alloc(MAX_ACTION_CALLBACK_BYTES, 0xab);
+    const intent = { ...v.binding, action: "send", owner: v.owner, target: v.binding.collection,
+      payloadHex: callback.toString("hex"), sequence: "0", expiresHeight: "200" };
+    writeFileSync(input, JSON.stringify(intent));
+    run("action-request", "--intent", input, "--out", request);
+    const prepared = JSON.parse(readFileSync(request, "utf8"));
+    const signature = Buffer.from(sign(bytes(prepared.messageHex))).toString("hex");
+    run("action-message", "--request", request, "--public-key", v.publicKey,
+      "--signature", signature, "--format", "compact", "--out", output);
+    assert.equal(JSON.parse(readFileSync(output, "utf8")).send_nft.msg, callback.toString("base64"));
+
+    writeFileSync(input, JSON.stringify({ ...intent, payloadHex: intent.payloadHex + "00" }));
+    assert.throws(() => run("action-request", "--intent", input, "--out", join(dir, "rejected.json")), /Invalid payloadHex/);
+    writeFileSync(input, " ".repeat(140 * 1024) + JSON.stringify(intent));
+    assert.throws(() => run("action-request", "--intent", input, "--out", join(dir, "oversized.json")), /Input file must be regular and/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

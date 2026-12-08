@@ -633,7 +633,7 @@ fn malformed_or_oversized_mint_fields_are_rejected_before_storage() {
 }
 
 #[test]
-fn send_delivers_receiver_callback_and_transfers_ownership() {
+fn send_delivers_callback_and_custody_release_requires_the_receiver_and_chip() {
     let mut f = Fixture::new();
     f.mint("item-1", 7);
     let receiver = ContractWrapper::new(
@@ -643,6 +643,25 @@ fn send_delivers_receiver_callback_and_transfers_ownership() {
          msg: Value|
          -> Result<cosmwasm_std::Response, cosmwasm_std::StdError> {
             let expected = cw_storage_plus::Item::<Value>::new("expected").load(d.storage)?;
+            if let Some(release) = msg.get("release") {
+                if expected["sender"] != info.sender.as_str() {
+                    return Err(cosmwasm_std::StdError::generic_err(
+                        "unauthorized custody release",
+                    ));
+                }
+                let transfer = json!({"transfer_nft": {
+                    "token_id": "item-1",
+                    "recipient": release["recipient"],
+                    "authorization": release["authorization"],
+                }});
+                return Ok(cosmwasm_std::Response::new().add_message(
+                    cosmwasm_std::WasmMsg::Execute {
+                        contract_addr: expected["collection"].as_str().unwrap().into(),
+                        msg: to_json_binary(&transfer)?,
+                        funds: vec![],
+                    },
+                ));
+            }
             assert_eq!(
                 info.sender.as_str(),
                 expected["collection"].as_str().unwrap()
@@ -697,6 +716,31 @@ fn send_delivers_receiver_callback_and_transfers_ownership() {
     assert_eq!(
         f.query(json!({"issuance":{"token_id":"item-1"}}))["initial_owner"],
         f.owner.as_str()
+    );
+
+    let authorization = f.authorization("item-1", "transfer", f.other.as_str(), &[]);
+    let release = json!({"release": {"recipient": f.other, "authorization": authorization}});
+    let mut invalid_release = release.clone();
+    invalid_release["release"]["authorization"]["signature"] = json!("");
+    for (caller, message) in [(&f.other, &release), (&f.owner, &invalid_release)] {
+        assert!(f
+            .app
+            .execute_contract(caller.clone(), target.clone(), message, &[])
+            .is_err());
+    }
+    assert_eq!(f.owner("item-1"), target.as_str());
+    assert_eq!(
+        f.query(json!({"issuance":{"token_id":"item-1"}}))["action_sequence"],
+        "1"
+    );
+
+    f.app
+        .execute_contract(f.owner.clone(), target, &release, &[])
+        .unwrap();
+    assert_eq!(f.owner("item-1"), f.other.as_str());
+    assert_eq!(
+        f.query(json!({"issuance":{"token_id":"item-1"}}))["action_sequence"],
+        "2"
     );
 }
 

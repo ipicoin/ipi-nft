@@ -1,0 +1,139 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "LookupResponse",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "absent"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "issuance",
+        "status"
+      ],
+      "properties": {
+        "issuance": {
+          "$ref": "#/definitions/Issuance"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "issuance",
+        "status"
+      ],
+      "properties": {
+        "issuance": {
+          "$ref": "#/definitions/Issuance"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "burned"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  ],
+  "definitions": {
+    "Binary": {
+      "description": "Binary is a wrapper around Vec<u8> to add base64 de/serialization with serde. It also adds some helper methods to help encode inline.\n\nThis is only needed as serde-json-{core,wasm} has a horrible encoding for Vec<u8>. See also <https://github.com/CosmWasm/cosmwasm/blob/main/docs/MESSAGE_TYPES.md>.",
+      "type": "string"
+    },
+    "ChipExtension": {
+      "type": "object",
+      "required": [
+        "binding_sha256",
+        "chip_public_key",
+        "metadata_sha256",
+        "protocol"
+      ],
+      "properties": {
+        "binding_sha256": {
+          "$ref": "#/definitions/HexBinary"
+        },
+        "chip_public_key": {
+          "$ref": "#/definitions/Binary"
+        },
+        "metadata_sha256": {
+          "$ref": "#/definitions/HexBinary"
+        },
+        "protocol": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "HexBinary": {
+      "description": "This is a wrapper around Vec<u8> to add hex de/serialization with serde. It also adds some helper methods to help encode inline.\n\nThis is similar to `cosmwasm_std::Binary` but uses hex. See also <https://github.com/CosmWasm/cosmwasm/blob/main/docs/MESSAGE_TYPES.md>.",
+      "type": "string"
+    },
+    "Issuance": {
+      "type": "object",
+      "required": [
+        "action_sequence",
+        "burned",
+        "extension",
+        "initial_owner",
+        "issuer",
+        "minted_height",
+        "token_id",
+        "token_uri"
+      ],
+      "properties": {
+        "action_sequence": {
+          "$ref": "#/definitions/Uint64"
+        },
+        "burned": {
+          "type": "boolean"
+        },
+        "extension": {
+          "$ref": "#/definitions/ChipExtension"
+        },
+        "initial_owner": {
+          "type": "string"
+        },
+        "issuer": {
+          "type": "string"
+        },
+        "minted_height": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        },
+        "token_id": {
+          "type": "string"
+        },
+        "token_uri": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Uint64": {
+      "description": "A thin wrapper around u64 that is using strings for JSON encoding/decoding, such that the full u64 range can be used for clients that convert JSON numbers to floats, like JavaScript and jq.\n\n# Examples\n\nUse `from` to create instances of this and `u64` to get the value out:\n\n``` # use cosmwasm_std::Uint64; let a = Uint64::from(42u64); assert_eq!(a.u64(), 42);\n\nlet b = Uint64::from(70u32); assert_eq!(b.u64(), 70); ```",
+      "type": "string"
+    }
+  }
+}

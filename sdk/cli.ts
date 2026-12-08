@@ -4,12 +4,12 @@ import { resolve, join } from "node:path";
 import { parseArgs } from "node:util";
 import {
   actionMessage, ownershipMessage, type ActionInput, address, bindingHash, compactSignature, compressedPublicKey, hexBytes, metadata, mintMessage,
-  mintNonce, proofMessage, record, text, tokenId, validateBinding, verifyMetadata, type Binding,
+  MAX_ACTION_CALLBACK_BYTES, mintNonce, proofMessage, record, text, tokenId, validateBinding, verifyMetadata, type Binding,
 } from "./core.js";
-import { fetchJson, IpiNftClient, validateDeployment, endpoint } from "./client.js";
+import { fetchJson, IpiNftClient, validateDeployment, endpoint, POKEDEX_NTAG_PROFILE } from "./client.js";
 
-// Tokenomy's qualified v2 Wasm, pinned by the Pokédex NTAG X DNA profile.
-const POKEDEX_WASM_SHA256 = "31c5713031532e33e5718107d03c2e44264058c98c9f2fd455464dcbe97d1d77";
+const MAX_CALLBACK_HEX = 2 * MAX_ACTION_CALLBACK_BYTES;
+const MAX_ACTION_FILE_BYTES = MAX_CALLBACK_HEX + 4 * 1024;
 
 function file(path: string, limit: number): Buffer {
   if (!statSync(path).isFile() || statSync(path).size > limit) throw new Error(`Input file must be regular and <= ${limit} bytes`);
@@ -17,7 +17,7 @@ function file(path: string, limit: number): Buffer {
   if (bytes.length > limit) throw new Error("Input grew beyond its limit");
   return bytes;
 }
-const jsonFile = (path: string) => record(JSON.parse(file(path, 64 * 1024).toString("utf8")));
+const jsonFile = (path: string, limit = 64 * 1024) => record(JSON.parse(file(path, limit).toString("utf8")));
 function output(value: unknown, path?: string) {
   const bytes = `${JSON.stringify(value, null, 2)}\n`;
   if (path) writeFileSync(path, bytes, { flag: "wx", mode: 0o600 });
@@ -93,13 +93,15 @@ async function main() {
     const signature = compactSignature(hexBytes(sigText, sigText.length / 2, "signature"), format);
     output(mintMessage({ ...binding, issuer, owner, publicKey, signature }), required("out"));
   } else if (command === "action-request" || command === "action-message") {
-    const request = jsonFile(required(command === "action-request" ? "intent" : "request"));
+    const request = jsonFile(required(command === "action-request" ? "intent" : "request"), MAX_ACTION_FILE_BYTES);
     const payloadHex = request.payloadHex;
-    if (typeof payloadHex !== "string" || payloadHex.length % 2 || !/^[0-9a-f]*$/.test(payloadHex) || payloadHex.length > 131072) throw new Error("Invalid payloadHex");
+    if (typeof payloadHex !== "string" || payloadHex.length > MAX_CALLBACK_HEX || payloadHex.length % 2 || !/^[0-9a-f]*$/.test(payloadHex)) throw new Error("Invalid payloadHex");
     const input = { ...request, payload: Buffer.from(payloadHex, "hex") } as unknown as ActionInput;
     const messageHex = Buffer.from(actionMessage(input)).toString("hex");
-    if (command === "action-request") output({ ...request, messageHex }, required("out"));
-    else {
+    if (command === "action-request") {
+      const { action, owner, target, sequence, expiresHeight } = input;
+      output({ ...validateBinding(input), action, owner, target, payloadHex, sequence, expiresHeight, messageHex }, required("out"));
+    } else {
       if (request.messageHex !== messageHex) throw new Error("Action request was altered");
       const format = optional("format") ?? "der";
       if (format !== "der" && format !== "compact") throw new Error("Invalid signature format");
@@ -117,13 +119,14 @@ async function main() {
       rest: required("rest"),
       collection: required("collection"),
       codeId: required("code-id"),
-      wasmSha256: POKEDEX_WASM_SHA256,
+      wasmSha256: POKEDEX_NTAG_PROFILE.wasmSha256,
     });
     await client.checkDeployment();
     const minter = address((await client.query({ minter: {} })).minter, "collection minter");
     if (minter !== issuer) throw new Error("Collection minter does not match the expected issuer");
-    output(client.deployment, out);
-    output({ verified: true, issuer, ...client.deployment });
+    const manifest = { ...client.deployment, ...POKEDEX_NTAG_PROFILE, minter };
+    output(manifest, out);
+    output({ verified: true, issuer, ...manifest });
   } else if (command === "verify-deployment" || command === "token") {
     const client = new IpiNftClient(validateDeployment(jsonFile(required("deployment"))));
     if (command === "verify-deployment") { await client.checkDeployment(); output({ verified: true, ...client.deployment }); }

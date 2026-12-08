@@ -17,4 +17,6 @@ SDK equivalents are `actionMessage(input)` and `ownershipMessage(input, publicKe
 
 There is no recovery, privileged burn, key replacement or operator bypass. A contract receiving an item must support this protocol to move it later and must still obtain chip proof; ordinary CW721 custody code can strand it. Existing v1 no-admin collections cannot be migrated in place. Use a new deployment and binding, never relabel an old deployment as v2.
 
+Before enabling contract custody, test a complete deposit and release on a disposable collection. Once a receiver accepts `send_nft`, its contract address is the NFT owner. The release proof must bind that address, the exact release target and the new sequence. The receiver must authenticate its own release caller and submit the owner-and-chip action itself. Include a failed release with an invalid proof in the rehearsal, then verify the final owner and advanced sequence after a valid release.
+
 Software fixtures use public test keys. Physical applet implementation, transport and non-exportability qualification remain separate acceptance work.

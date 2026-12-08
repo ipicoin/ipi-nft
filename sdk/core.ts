@@ -6,6 +6,7 @@ import { base32, bech32 } from "@scure/base";
 export const PROTOCOL = "ipi-nft-chip-v2";
 export const CONTRACT_NAME = "crates.io:ipi-nft";
 export const CONTRACT_VERSION = "0.2.0";
+export const MAX_ACTION_CALLBACK_BYTES = 64 * 1024;
 const utf8 = (value: string) => Buffer.from(value, "utf8");
 export const hashHex = (bytes: Uint8Array): string => Buffer.from(sha256(bytes)).toString("hex");
 
@@ -165,7 +166,7 @@ export function actionMessage(input: ActionInput): Uint8Array {
   const owner = address(input.owner);
   if (!["transfer", "send", "burn"].includes(input.action)) throw new Error("Invalid action");
   const target = input.action === "burn" ? "" : address(input.target);
-  if (target !== input.target || !(input.payload instanceof Uint8Array) || input.payload.length > 65536 || (input.action !== "send" && input.payload.length !== 0)) throw new Error("Invalid action target or payload");
+  if (target !== input.target || !(input.payload instanceof Uint8Array) || input.payload.length > MAX_ACTION_CALLBACK_BYTES || (input.action !== "send" && input.payload.length !== 0)) throw new Error("Invalid action target or payload");
   const sequence = Buffer.alloc(8), expiry = Buffer.alloc(8);
   sequence.writeBigUInt64BE(uint64(input.sequence)); expiry.writeBigUInt64BE(uint64(input.expiresHeight));
   return Buffer.concat([utf8("IPI_NFT_ACTION_V2\0"), binding, field(input.action), field(owner), field(target), sha256(input.payload), sequence, expiry]);

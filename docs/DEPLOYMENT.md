@@ -12,13 +12,14 @@ npm test
 npm run test:contract
 npm run schema
 npm run build:contract
+npm run test:release
 sha256sum artifacts/ipi_nft.wasm
 cat artifacts/release.json
 ```
 
 The contract uses CosmWasm 2.x, CW721 0.20 and secp256r1 (P256) verification. The build validates the module and executes it in CosmWasm VM 2.3.4. The public testnet node reported wasmd 0.60.8 and wasmvm 2.3.4 during the [readiness check](TESTNET-READINESS.md). Recheck live configuration and upload/instantiate permissions before deploying; the node can be upgraded independently of this repository.
 
-The Pokédex NTAG X DNA profile pins the Wasm tested by Tokenomy with Cosmos SDK k1 and r1 accounts. Its SHA-256 is `31c5713031532e33e5718107d03c2e44264058c98c9f2fd455464dcbe97d1d77`. Verify that the optimized artifact has this checksum before uploading.
+The approved Pokédex profile pins the Wasm tested by Tokenomy with Cosmos SDK k1 and r1 accounts. `npm run test:release` compares that checksum with the v2 artifact on disk and exercises the CLI export against a simulated node using the actual Wasm. [Approved NTAG X DNA profile](../protocol/ntag-x-dna-v2.json)
 
 For a tagged release, build from the committed checkout and archive `ipi_nft.wasm`, `checksums.txt` and `release.json` together. The manifest records the actual Wasm hash, pinned optimizer digest, source hashes, Git revision and dirty state. Never reuse another project's code ID, including a Card Vault code ID.
 
@@ -114,7 +115,7 @@ npm run nft -- pokedex-deployment \
   --issuer "$IPI_ISSUER" --out data/deployment.json
 ```
 
-The command verifies the chain, collection address, code ID, advertised checksum and downloaded Wasm, absence of an upgrade administrator, contract name and version, proof protocol and expected minter. Keep the successful store and instantiate transaction hashes and the Wasm release provenance with the public v2 deployment record.
+The command verifies the chain, collection address, code ID, advertised checksum and downloaded Wasm, absence of an upgrade administrator, contract name and version, proof protocol and expected minter. The exported manifest retains the five deployment fields and adds `schemaVersion`, `profile`, `contractVersion`, `proofProtocol` and `minter`. The minter field records the observation at export. Repeat verification after a minter handover. Keep successful store and instantiate transaction hashes with the public v2 deployment record and distribute the entire compiled `dist/` directory when installing the CLI.
 
 ### Hand off to Pokédex
 

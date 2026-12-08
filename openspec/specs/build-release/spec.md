@@ -45,3 +45,12 @@ Supported deployments SHALL have no upgrade administrator and SHALL be identifie
 #### Scenario: A deployed no-admin contract needs new behavior
 - **WHEN** a future release changes contract behavior
 - **THEN** it requires a separately approved deployment and reader/hardware transition rather than assuming the existing collection can be migrated
+
+### Requirement: Rebuilding the approved v2 artifact preserves its checksum
+
+Release verification SHALL compare the actual optimized Wasm bytes to the approved compatibility profile.
+
+#### Scenario: Reproduction of the deployed v2 artifact
+
+- **WHEN** the optimized v2 build is verified for handoff to Pokédex
+- **THEN** its SHA-256 equals the approved v2 checksum

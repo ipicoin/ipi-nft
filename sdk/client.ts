@@ -2,6 +2,9 @@ import {
   address, base64Bytes, bindingHash, ChipChallenge, compressedPublicKey, CONTRACT_NAME,
   CONTRACT_VERSION, hashHex, hexBytes, PROTOCOL, record, text, tokenId, validateBinding, type Binding,
 } from "./core.js";
+import ntagProfile from "../protocol/ntag-x-dna-v2.json" with { type: "json" };
+
+export const POKEDEX_NTAG_PROFILE = Object.freeze(ntagProfile);
 
 export type Deployment = {
   chainId: string; rest: string; collection: string; codeId: string; wasmSha256: string;

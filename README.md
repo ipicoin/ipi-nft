@@ -90,6 +90,7 @@ npm test
 npm run test:contract
 npm run schema
 npm run build:contract
+npm run test:release
 ```
 
 The build produces:
@@ -137,8 +138,8 @@ import { IpiNftClient, compactSignature } from "./dist/sdk/index.js";
 
 const client = new IpiNftClient(verifiedDeployment);
 const token = await client.authenticateChip("item-1", async ({ nonce, bindingHash, signal }) => {
-  // Your qualified applet checks the binding and signs:
-  // IPI_NFT_PROOF_V1\0 || storedBindingHash || nonce
+  // The card adapter checks the stored binding and obtains a signature over:
+  // IPI_NFT_PROOF_V2 followed by one zero byte, the stored binding, and the nonce.
   const der = await card.prove({ nonce, bindingHash, signal });
   return compactSignature(der, "der");
 });
@@ -146,7 +147,9 @@ const token = await client.authenticateChip("item-1", async ({ nonce, bindingHas
 console.log(token.owner); // Owner observed on IPI after authentication
 ```
 
-`verifiedDeployment` is an operator-approved record containing `chainId`, `rest`, `collection`, `codeId` and `wasmSha256`. `card.prove` is the transport adapter supplied by the future hardware integration, not a function included in this SDK. The adapter must check the chip's locked binding against the supplied hash and honor the abort signal.
+`verifiedDeployment` is an operator-approved record containing `chainId`, `rest`, `collection`, `codeId` and `wasmSha256`. `card.prove` is the transport adapter supplied by the reader application. The adapter must check the chip's locked binding against the supplied hash and honor the abort signal.
+
+`proofMessage(bindingHash, nonce)` returns the complete v2 proof message. A hashing card API receives the full message. A prehashed API receives its SHA-256 digest.
 
 The reader generates a random 32-byte nonce, permits one verification attempt and expires the challenge after 30 seconds. It checks chain status again after the card responds. REST queries rely on the configured trusted node; this SDK is not a light client.
 
@@ -171,6 +174,7 @@ sdk/               TypeScript protocol, trusted-node client and CLI
 tests/             SDK, reader and CLI tests
 protocol/          Shared Rust/TypeScript proof vector (test key only)
 schema/            Generated contract JSON schemas
+previews/          Independent ABI experiments for future deployments
 deployments/       Verified testnet record, release note and unconfigured template
 tools/wasm-tests/  Tests that execute the optimized artifact in CosmWasm VM
 scripts/           Pinned builds, Rust checks and release manifest
@@ -192,10 +196,14 @@ npm run test:contract   # Rust formatting, Clippy and contract tests in Docker
 npm run format:rust     # Format Rust using the pinned toolchain
 npm run schema          # Regenerate the contract ABI
 npm run build:contract  # Optimize, validate, execute Wasm and write its manifest
+npm run test:release    # Verify the released v2 checksum and the Pokédex manifest export
+npm run test:preview    # Build and test the separately versioned lookup preview
 npm run nft -- help
 ```
 
 Test coverage includes permission failures, modified mint commitments, cross-chain and cross-collection replay, canonical signatures, burn tombstones, CW721 approvals and receiver behavior, challenge replay/expiry, deployment mismatch, metadata tampering and CLI file protection. Hardware qualification remains a separate integration check; the recorded testnet deployment is not a mainnet certification.
+
+The [issuance lookup preview](previews/issuance-lookup/README.md) adds typed lookup for future deployments. The approved Pokédex profile continues using the v2 artifact and published v2 schemas.
 
 ## Infinite security. Uniquely yours.
 
