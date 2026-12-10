@@ -33,7 +33,7 @@
     "@scure/base": "2.4.0"
   },
   "devDependencies": {
-    "@fission-ai/openspec": "1.15.0",
+    "@fission-ai/openspec": "2.3.0",
     "@types/node": "24.10.1",
     "typescript": "5.9.3"
   }
