@@ -115,7 +115,9 @@ npm run nft -- pokedex-deployment \
   --issuer "$IPI_ISSUER" --out data/deployment.json
 ```
 
-The command verifies the chain, collection address, code ID, advertised checksum and downloaded Wasm, absence of an upgrade administrator, contract name and version, proof protocol and expected minter. The exported manifest retains the five deployment fields and adds `schemaVersion`, `profile`, `contractVersion`, `proofProtocol` and `minter`. The minter field records the observation at export. Repeat verification after a minter handover. Keep successful store and instantiate transaction hashes with the public v2 deployment record and distribute the entire compiled `dist/` directory when installing the CLI.
+The command verifies the chain, collection address, code ID, advertised checksum and downloaded Wasm, absence of an upgrade administrator, contract name and version, proof protocol and expected minter. The exported manifest retains the five deployment fields and adds `schemaVersion`, `profile`, `contractVersion`, `proofProtocol` and `minter`. Keep successful store and instantiate transaction hashes with the public v2 deployment record and distribute the entire compiled `dist/` directory when installing the CLI.
+
+Keep the full export. Both `verify-deployment` and `token` validate the NTAG profile and recorded minter address when either `schemaVersion` or `profile` is present. The `verify-deployment` command also compares any recorded minter with the collection's current minter. Five-field files still work but carry no minter to compare. After a handover, export a new manifest with the new issuer before minting. Existing tokens remain readable through `token` because their original issuer is permanent.
 
 ### Hand off to Pokédex
 

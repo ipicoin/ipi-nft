@@ -18,6 +18,33 @@ function file(path: string, limit: number): Buffer {
   return bytes;
 }
 const jsonFile = (path: string, limit = 64 * 1024) => record(JSON.parse(file(path, limit).toString("utf8")));
+
+function checkNtagChainId(chainId: string) {
+  if (!/^[A-Za-z0-9._-]{1,50}$/.test(chainId)) throw new Error("Pokédex NTAG requires a chain ID of 1–50 ASCII letters, digits, dots, underscores or hyphens");
+}
+
+function readDeployment(path: string) {
+  const raw = jsonFile(path);
+  const deployment = validateDeployment(raw);
+  const ntag = "profile" in raw || "schemaVersion" in raw;
+  if (ntag) {
+    checkNtagChainId(deployment.chainId);
+    for (const [field, expected] of Object.entries(POKEDEX_NTAG_PROFILE)) {
+      if (raw[field] !== expected) throw new Error(`Pokédex NTAG profile mismatch for ${field}`);
+    }
+  }
+  const minter = ntag || "minter" in raw ? address(raw.minter, "manifest minter") : undefined;
+  return { client: new IpiNftClient(deployment), minter };
+}
+
+async function verifyDeployment(client: IpiNftClient, expectedMinter?: string) {
+  await client.checkDeployment();
+  if (expectedMinter !== undefined) {
+    const minter = address((await client.query({ minter: {} })).minter, "collection minter");
+    if (minter !== expectedMinter) throw new Error("Collection minter does not match the expected issuer");
+  }
+}
+
 function output(value: unknown, path?: string) {
   const bytes = `${JSON.stringify(value, null, 2)}\n`;
   if (path) writeFileSync(path, bytes, { flag: "wx", mode: 0o600 });
@@ -111,7 +138,7 @@ async function main() {
     }
   } else if (command === "pokedex-deployment") {
     const chainId = required("chain-id");
-    if (!/^[A-Za-z0-9._-]{1,50}$/.test(chainId)) throw new Error("Pokédex NTAG requires a chain ID of 1–50 ASCII letters, digits, dots, underscores or hyphens");
+    checkNtagChainId(chainId);
     const issuer = address(required("issuer"), "expected minter");
     const out = required("out");
     const client = new IpiNftClient({
@@ -121,15 +148,13 @@ async function main() {
       codeId: required("code-id"),
       wasmSha256: POKEDEX_NTAG_PROFILE.wasmSha256,
     });
-    await client.checkDeployment();
-    const minter = address((await client.query({ minter: {} })).minter, "collection minter");
-    if (minter !== issuer) throw new Error("Collection minter does not match the expected issuer");
-    const manifest = { ...client.deployment, ...POKEDEX_NTAG_PROFILE, minter };
+    await verifyDeployment(client, issuer);
+    const manifest = { ...client.deployment, ...POKEDEX_NTAG_PROFILE, minter: issuer };
     output(manifest, out);
     output({ verified: true, issuer, ...manifest });
   } else if (command === "verify-deployment" || command === "token") {
-    const client = new IpiNftClient(validateDeployment(jsonFile(required("deployment"))));
-    if (command === "verify-deployment") { await client.checkDeployment(); output({ verified: true, ...client.deployment }); }
+    const { client, minter } = readDeployment(required("deployment"));
+    if (command === "verify-deployment") { await verifyDeployment(client, minter); output({ verified: true, ...client.deployment }); }
     else { const token = await client.getToken(required("token-id")); output({ ...token, publicKey: Buffer.from(token.publicKey).toString("hex") }); }
   } else if (command === "verify-metadata") {
     output({ verified: true, metadata: verifyMetadata(file(required("metadata"), 64 * 1024), required("sha256")) });
