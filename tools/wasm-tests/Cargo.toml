@@ -9,6 +9,9 @@ publish = false
 # Separate native-only workspace: never included in the optimizer's Wasm input.
 [workspace]
 
+[features]
+lookup-preview = []
+
 [dev-dependencies]
 cosmwasm-vm = "=2.3.4"
 cosmwasm-std = "=2.3.4"

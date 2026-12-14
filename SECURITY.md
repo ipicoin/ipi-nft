@@ -1,6 +1,6 @@
 # Security model
 
-IPI NFT v0.2.0 is a local P256 integration candidate, not deployed or independently audited. The recorded v0.1.0 deployment is historical and incompatible with this SDK. Its guarantees depend on the contract, approved deployment, provisioning process and reader together.
+IPI NFT v0.2.0 is deployed on `ipi-r1-finance-37905100-1`. Its guarantees depend on the contract, approved deployment, provisioning process and reader together. Physical issuance and an independent audit require separate evidence. The historical v0.1.0 deployment serves the Java Card profile. [V2 deployment record](deployments/ipi-r1-finance-37905100-1.release.md)
 
 ## Trust boundaries
 
@@ -44,7 +44,7 @@ Metadata and images remain untrusted content after their hashes match: hashing e
 
 Dependencies are locked; the release optimizer is pinned by digest and architecture. Builds remove any prior release manifest, verify lock/source stability, execute the produced Wasm in a VM and record the artifact/source hashes only after success. CI checks schema drift, contract tests and SDK tests. Run-time native crypto belongs to CosmWasm/wasmvm; operators must track the chain's own security updates as well as this repository's dependencies.
 
-As of 2026-10-11, [CosmWasm upstream support](https://github.com/CosmWasm/advisories) for the 2.3.x branch ended on 2026-09-30. The testnet's recorded runtime and this contract use that branch. This is a maintenance risk, not evidence of a known exploit. Coordinate a supported chain runtime before production use. The deployed no-admin collection cannot be migrated in place, and a replacement collection has a different chip binding; plan the reader and hardware transition before issuing items. A Git push or SDK update cannot patch already-deployed Wasm.
+The upstream support table reviewed on 2026-12-09 lists CosmWasm 2.3.x support through 2026-12-31. [CosmWasm support table](https://github.com/CosmWasm/advisories#supported-projects-and-version) The testnet's recorded runtime and this contract's build use that branch. Recheck the upstream schedule and rehearse the chain runtime upgrade with the exact deployed Wasm, representative proofs and core lifecycle operations. The deployed no-admin collection is immutable. A replacement collection has a different chip binding and requires a planned reader and hardware transition.
 
 The SDK/CLI does not hold account mnemonics or broadcast transactions. Signing is delegated to the native IPI binary because IPI account signing differs from standard Cosmos signing. Verify committed transaction height and successful execution code. An accepted mempool transaction, timeout or network error is not a completed mint. Preserve the issuance journal and reconcile unknown outcomes before resubmission.
 

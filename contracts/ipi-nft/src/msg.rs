@@ -73,6 +73,12 @@ pub enum IpiQueryMsg {
     },
     #[returns(ProtocolResponse)]
     Protocol {},
+    #[cfg(feature = "lookup-preview")]
+    #[returns(crate::lookup::LookupResponse)]
+    LookupIssuance { token_id: String },
+    #[cfg(feature = "lookup-preview")]
+    #[returns(crate::lookup::LookupResponse)]
+    LookupTokenByChip { chip_public_key: Binary },
 }
 
 // Untagged wrapper retains the standard CW721 query JSON on the wire.

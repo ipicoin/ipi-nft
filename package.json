@@ -21,8 +21,11 @@
     "check:specs": "openspec validate --all --strict --no-interactive && openspec validate --archived --strict --no-interactive",
     "test": "npm run build && node --test dist/tests/*.test.js",
     "test:contract": "bash scripts/rust.sh check",
+    "test:preview": "bash scripts/build-preview.sh",
     "schema": "bash scripts/rust.sh schema",
+    "schema:preview": "bash scripts/rust.sh preview-schema",
     "build:contract": "bash scripts/build-contract.sh",
+    "test:release": "npm run build && node --test dist/tests/integration/pokedex-deployment.test.js",
     "nft": "node dist/sdk/cli.js",
     "format:rust": "bash scripts/rust.sh format",
     "test:wasm": "bash scripts/test-wasm.sh"

@@ -53,3 +53,39 @@ Transaction verification SHALL check the expected chain and exact transaction ha
 #### Scenario: Broadcast was accepted but no committed result exists
 - **WHEN** verification cannot retrieve a matching successful transaction at a positive height
 - **THEN** the CLI does not report successful confirmation
+
+### Requirement: Export a verified deployment for the Pokédex NTAG profile
+
+The CLI SHALL export a versioned Pokédex manifest containing the chain ID, trusted REST URL, collection address, decimal code ID, approved Wasm SHA-256, profile, protocol, contract version and verified minter. Before writing it, the CLI SHALL verify the NTAG-compatible chain ID, deployment, no-admin policy, Tokenomy v2 artifact and expected minter through the configured node.
+
+#### Scenario: The intended NTAG collection is live
+
+- **WHEN** the selected immutable collection reports the expected issuer, contract version and proof protocol and its downloaded Wasm matches the Pokédex pin
+- **THEN** the CLI writes a versioned manifest retaining the original five deployment fields that the Pokédex NTAG profile can load
+
+#### Scenario: The collection or node does not match
+
+- **WHEN** the chain ID, artifact, deployment or minter differs or verification fails
+- **THEN** the CLI fails before creating the output file
+
+### Requirement: Action files carry the complete supported callback payload
+
+The action CLI SHALL accept callback bytes up to the SDK limit of 65,536 bytes and SHALL reject oversized payloads and oversized input files.
+
+#### Scenario: Maximum callback payload
+
+- **WHEN** an otherwise valid send request supplies a 65,536-byte callback as hex
+- **THEN** the CLI can prepare the unsigned action message
+
+### Requirement: Recheck the exported NTAG deployment
+
+The CLI SHALL validate the complete NTAG profile, chain ID and minter address on reading a deployment with a profile or schema version. The `verify-deployment` command SHALL compare a recorded minter to the current minter. Five-field deployment files SHALL remain usable.
+
+#### Scenario: An exported manifest is incomplete or inconsistent
+- **WHEN** a versioned manifest lacks the recorded minter or contradicts the approved profile
+- **THEN** the CLI refuses to use it
+
+#### Scenario: A collection changes minter
+- **WHEN** the current minter differs from the one in the manifest
+- **THEN** deployment verification fails
+- **AND** token lookup remains independent of the current minter

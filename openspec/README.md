@@ -6,7 +6,7 @@ The project uses OpenSpec **1.15.0**, the standard `spec-driven` schema and Engl
 
 ## Current capabilities and evidence
 
-The first six specs capture existing behavior and integration constraints. The workflow spec describes how this repository is maintained. Requirements for qualified hardware are acceptance criteria for a future integration, not a claim that an applet is bundled.
+The specs capture existing behavior and integration constraints, including the separately built lookup preview. The workflow spec describes how this repository is maintained. Requirements for qualified hardware are acceptance criteria for physical integration.
 
 | Capability | Main spec | Implementation and verification evidence |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ The first six specs capture existing behavior and integration constraints. The w
 | Reader authentication | [reader-authentication](specs/reader-authentication/spec.md) | [client](../sdk/client.ts), [challenge](../sdk/core.ts), [reader tests](../tests/client.test.ts) |
 | Metadata and messages | [metadata-cli](specs/metadata-cli/spec.md) | [core](../sdk/core.ts), [CLI](../sdk/cli.ts), [CLI tests](../tests/cli.test.ts), [deployment procedures](../docs/DEPLOYMENT.md) |
 | Build and release | [build-release](specs/build-release/spec.md) | [toolchain pins](../toolchain.lock.json), [build](../scripts/build-contract.sh), [manifest](../scripts/release-manifest.mjs), [VM test](../tools/wasm-tests/tests/wasm.rs), [CI](../.github/workflows/ci.yml), [testnet record](../deployments/ipi-testnet-1.json) |
+| Typed issuance lookup | [issuance-lookup](specs/issuance-lookup/spec.md) | [preview implementation and testing](../previews/issuance-lookup/README.md) |
 | Hardware boundary | [hardware-boundary](specs/hardware-boundary/spec.md) | [security model](../SECURITY.md), [required applet lifecycle](../docs/CHIP-PROTOCOL.md), [status](../README.md) |
 | AI collaboration | [ai-workflow](specs/ai-workflow/spec.md) | [agent guide](../AGENTS.md), [config](config.yaml), [shared skills](../.agents/skills/), [contributor guide](../CONTRIBUTING.md) |
 

@@ -40,6 +40,16 @@ jobs:
           test -z "$(git ls-files --others --exclude-standard -- schema)"
       - name: Build and execute the optimized Wasm
         run: npm run build:contract
+      - name: Recheck the pinned v2 artifact and Pokédex handoff
+        run: npm run test:release
+      - name: Build the independent typed lookup preview
+        run: npm run test:preview
+      - name: Generate and check the lookup schemas
+        shell: bash
+        run: |
+          npm run schema:preview
+          git diff --exit-code -- previews/issuance-lookup/schema
+          test -z "$(git ls-files --others --exclude-standard -- previews/issuance-lookup/schema)"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ipi-nft-${{ github.sha }}

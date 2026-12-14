@@ -17,7 +17,7 @@ use cw721::{
 };
 
 pub const CONTRACT_NAME: &str = "crates.io:ipi-nft";
-pub const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const CONTRACT_VERSION: &str = crate::VERSION;
 
 #[cfg_attr(not(feature = "library"), entry_point)]
 pub fn instantiate(
@@ -288,6 +288,8 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> Result<Binary, ContractErro
                 burned: record.burned,
             })?)
         }
+        #[cfg(feature = "lookup-preview")]
+        QueryMsg::Ipi(msg) => crate::lookup::query(deps, msg),
     }
 }
 

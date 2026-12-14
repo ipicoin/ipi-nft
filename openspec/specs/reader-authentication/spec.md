@@ -43,6 +43,10 @@ Authentication SHALL time out a stalled exchange, notify the adapter through an 
 - **WHEN** a chip signs correctly but the NFT is burned before the post-proof state check
 - **THEN** authentication fails
 
+#### Scenario: Issuance history changes during the exchange
+- **WHEN** the recorded issuer or initial owner changes between the two reads
+- **THEN** the reader MUST reject the result even if the current owner, binding and key appear valid
+
 ### Requirement: Trusted-node access is constrained and explicit
 REST access SHALL use HTTPS except on loopback, reject embedded credentials, query strings and fragments, refuse redirects, and apply request timeouts and streamed response limits. Ordinary JSON responses SHALL be bounded to 1 MiB and code-download responses to 4 MiB. The client MUST be documented as relying on a trusted node rather than independently verifying consensus.
 
@@ -53,3 +57,7 @@ REST access SHALL use HTTPS except on loopback, reject embedded credentials, que
 #### Scenario: Chip supplies its own collection configuration
 - **WHEN** a chip advertises an address outside the operator-approved deployment
 - **THEN** that advertisement does not establish a trusted collection for authentication
+
+#### Scenario: A REST response is rejected before reading
+- **WHEN** HTTP status or advertised length causes the request to fail
+- **THEN** the client MUST cancel any unread response body

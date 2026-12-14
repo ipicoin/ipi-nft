@@ -11,6 +11,11 @@ crate-type = ["cdylib", "rlib"]
 
 [features]
 library = []
+lookup-preview = []
+
+[[example]]
+name = "schema_lookup_preview"
+required-features = ["lookup-preview"]
 
 [dependencies]
 cosmwasm-schema = "=2.3.4"

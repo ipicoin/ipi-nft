@@ -8,8 +8,20 @@ use serde_json::{json, Value};
 
 #[test]
 fn optimized_wasm_accepts_sdk_vector_and_enforces_lifecycle() {
-    let wasm =
-        std::fs::read("../../artifacts/ipi_nft.wasm").expect("build the optimized contract first");
+    exercise_lifecycle("../../artifacts/ipi_nft.wasm", false);
+}
+
+#[cfg(feature = "lookup-preview")]
+#[test]
+fn preview_wasm_exposes_typed_lookups() {
+    exercise_lifecycle(
+        "../../artifacts/lookup-preview/ipi_nft_lookup_preview.wasm",
+        true,
+    );
+}
+
+fn exercise_lifecycle(artifact: &str, lookup: bool) {
+    let wasm = std::fs::read(artifact).expect("build the optimized contract first");
     check_wasm(&wasm, &capabilities_from_csv("iterator,cosmwasm_1_1,cosmwasm_1_2,cosmwasm_1_3,cosmwasm_1_4,cosmwasm_2_0,cosmwasm_2_1,cosmwasm_2_2"), &WasmLimits::default(), Logger::Off).unwrap();
     let backend = Backend {
         api: MockApi::default().with_prefix("ipi"),
@@ -41,10 +53,26 @@ fn optimized_wasm_accepts_sdk_vector_and_enforces_lifecycle() {
         funds: vec![],
     };
     let _: Response<Empty> = instantiate(&mut instance, env.clone(), issuer.clone(), json!({"name":"IPI Objects","symbol":"IPINFT","minter":v["issuer"],"expected_chain_id":b["chainId"]})).unwrap();
+    let key = Binary::from(HexBinary::from_hex(&s(&v["publicKey"])).unwrap());
+    let lookups = [
+        json!({"lookup_issuance": {"token_id": b["tokenId"]}}),
+        json!({"lookup_token_by_chip": {"chip_public_key": key}}),
+    ];
+    if lookup {
+        let protocol: Value =
+            from_json(query(&mut instance, env.clone(), json!({"protocol": {}})).unwrap()).unwrap();
+        assert_eq!(protocol["version"], "0.3.0-preview.1");
+        assert_eq!(protocol["proof_protocol"], v["protocol"]);
+        for request in &lookups {
+            let result: Value =
+                from_json(query(&mut instance, env.clone(), request).unwrap()).unwrap();
+            assert_eq!(result, json!({"status": "absent"}));
+        }
+    }
     let mint = json!({"mint":{
         "token_id":b["tokenId"], "token_uri":b["tokenUri"], "owner":v["owner"],
         "metadata_sha256":b["metadataSha256"],
-        "chip_public_key":Binary::from(HexBinary::from_hex(&s(&v["publicKey"])).unwrap()),
+        "chip_public_key":key,
         "chip_proof":Binary::from(HexBinary::from_hex(&s(&v["signatureCompact"])).unwrap()),
     }});
     let _: Response<Empty> =
@@ -59,6 +87,13 @@ fn optimized_wasm_accepts_sdk_vector_and_enforces_lifecycle() {
     )
     .unwrap();
     assert_eq!(issuance["extension"]["binding_sha256"], v["bindingSha256"]);
+    if lookup {
+        for request in &lookups {
+            let result: Value =
+                from_json(query(&mut instance, env.clone(), request).unwrap()).unwrap();
+            assert_eq!(result, json!({"status": "active", "issuance": issuance}));
+        }
+    }
     let proof = json!({"verify_chip":{"token_id":b["tokenId"],"nonce":v["mintNonce"],"signature":Binary::from(HexBinary::from_hex(&s(&v["signatureCompact"])).unwrap())}});
     let verified: Value =
         from_json(query(&mut instance, env.clone(), proof.clone()).unwrap()).unwrap();
@@ -86,6 +121,14 @@ fn optimized_wasm_accepts_sdk_vector_and_enforces_lifecycle() {
         json!({"burn":{"token_id":b["tokenId"],"authorization":v["lifecycle"]["burn"]}}),
     )
     .unwrap();
+    if lookup {
+        for request in &lookups {
+            let result: Value =
+                from_json(query(&mut instance, env.clone(), request).unwrap()).unwrap();
+            assert_eq!(result["status"], "burned");
+            assert_eq!(result["issuance"]["action_sequence"], "2");
+        }
+    }
     let burned: Value = from_json(query(&mut instance, env.clone(), proof).unwrap()).unwrap();
     assert_eq!(burned, json!({"valid":false,"burned":true}));
     assert!(execute::<_, _, _, _, Empty>(&mut instance, env, issuer, mint).is_err());

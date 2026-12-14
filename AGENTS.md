@@ -20,6 +20,7 @@ The user's requested scope controls whether work is planning-only or includes im
 | Trusted-node reader | `sdk/client.ts`, `tests/client.test.ts` | [reader-authentication](openspec/specs/reader-authentication/spec.md) |
 | Metadata and unsigned messages | `sdk/cli.ts`, `sdk/core.ts`, `tests/cli.test.ts` | [metadata-cli](openspec/specs/metadata-cli/spec.md) |
 | ABI, builds, release provenance | `scripts/`, `tools/wasm-tests/`, `deployments/`, CI | [build-release](openspec/specs/build-release/spec.md) |
+| Typed lookup preview | `previews/issuance-lookup/`, preview VM test | [issuance-lookup](openspec/specs/issuance-lookup/spec.md) |
 | Future hardware and limits | `docs/CHIP-PROTOCOL.md`, `SECURITY.md` | [hardware-boundary](openspec/specs/hardware-boundary/spec.md) |
 | Agent collaboration | `openspec/`, `.agents/skills/`, this file | [ai-workflow](openspec/specs/ai-workflow/spec.md) |
 
@@ -55,6 +56,8 @@ Use Node.js 24 and `npm ci --ignore-scripts`. OpenSpec 1.15.0 is locked as a dev
 | Contract ABI | `npm run schema`; inspect and commit generated `schema/` changes |
 | Proof protocol | SDK tests, contract tests, shared vectors and `npm run build:contract` |
 | Build/release | `npm run build:contract`, which executes the optimized Wasm and writes provenance only after success |
+| Pokédex handoff | `npm run test:release` after the released v2 build |
+| Typed lookup preview | `npm run test:preview` and `npm run schema:preview` |
 | README artwork | Render the actual asset referenced in README and inspect the result at desktop and narrow widths |
 
 Run checks appropriate to the changed paths and report actual results. A green software test is not real-card qualification, a new chain deployment or an independent audit. Generated `dist/`, `target/`, `artifacts/`, `node_modules/`, local data and secrets stay untracked.
