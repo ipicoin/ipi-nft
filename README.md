@@ -18,19 +18,83 @@
 
 ---
 
-## What is IPI NFT?
+# IPI NFT
 
-IPI NFT connects a physical item to an owner-and-chip authorized NFT on the IPI Cosmos blockchain. Each item contains an asymmetric secure chip. During provisioning, the chip generates its own secp256r1 (NIST P-256) key pair. The private key stays inside the chip; the public key becomes part of the NFT's permanent identity.
+IPI NFT binds an object’s chip public key to a CW721 token on IPI. A reader can
+ask the chip to sign a fresh challenge and look up the current on-chain owner.
+The owner and chip must both authorize a transfer, a send to a contract or a burn.
 
-A reader authenticates an item by sending a fresh random challenge. The chip signs a message containing that challenge and its locked NFT binding. The reader checks the signature against the public key recorded on IPI. Copying the public key, NFC data or image is insufficient to answer a new challenge.
+This repository ships the [CosmWasm contract](contracts/ipi-nft/), [TypeScript SDK](sdk/)
+and a [CLI](sdk/cli.ts) that prepares unsigned messages. Bring your own reader
+adapter and account signer. The Pokédex NFT Station, provisioning software and
+chip implementation are separate projects. Hardware qualification and an
+independent security audit remain open.
 
-The contract retains CW721 queries and receiver callbacks. Transfer, send and burn require the current owner and chip; approvals cannot bypass those checks. No separate web application is required.
+| Choose a starting point | What you need |
+| --- | --- |
+| [Prepare an item](#prepare-an-item) | An image and Node.js 24. Metadata preparation works offline. |
+| [Integrate a reader](#integrate-a-reader) | A trusted deployment record, a REST node and a chip adapter. |
+| [Issue a collection](docs/DEPLOYMENT.md) | A verified release, a native IPI account and an approved provisioning process. |
+| [Transfer, send or burn](docs/OWNER-CHIP-ACTIONS.md) | The current owner’s account and a fresh action proof from the bound chip. |
 
-v0.2.0 implements `ipi-nft-chip-v2`. Tokenomy verified the contract lifecycle locally with both secp256k1 and secp256r1 accounts. The Pokédex NFT Station uses the same Wasm checksum for its NTAG X DNA profile. See the [deployment handoff](docs/DEPLOYMENT.md#hand-off-to-pokédex) and [v2 actions](docs/OWNER-CHIP-ACTIONS.md).
+## Quick start
 
-The finance-network v2 collection was deployed and verified on 23 November 2026. Its operator guide includes the station launcher and manual mint commands. [Live v2 deployment](deployments/ipi-r1-finance-37905100-1.release.md)
+Run from the repository root with Node.js 24 and npm. `npm test` builds the
+SDK and CLI before running the TypeScript tests. For the CLI alone, run
+`npm run build` after installing dependencies. Neither path requires a reader or Docker.
 
-The [historical v0.1.0 testnet deployment](deployments/ipi-testnet-1.release.md) uses the Java Card profile.
+```sh
+npm ci --ignore-scripts
+npm run check
+npm test
+npm run nft -- help
+```
+
+## Prepare an item
+
+Try the metadata command with the included icon. It accepts a PNG, JPEG or WebP
+of up to 1 MiB. Choose a new output directory for each run.
+
+```sh
+mkdir -p data
+npm run nft -- metadata \
+  --image docs/assets/secure-element.png \
+  --name "IPI Object #1" \
+  --description "A sample item for local verification." \
+  --out data/item-1
+```
+
+Inspect `data/item-1/manifest.json` for the image and metadata hashes, IPFS
+URIs and `published: false`. The CLI writes an image copy and `metadata.json`
+locally. For a real item, [publish and pin the exact bytes as CIDv1 raw blocks](docs/DEPLOYMENT.md#3-publish-the-item-metadata)
+before locking a chip. Wrapping the files in UnixFS changes the identifiers.
+
+1. Choose the collection, unused token ID, metadata URI, metadata hash and initial owner.
+2. Build the [mint request](docs/DEPLOYMENT.md#4-prepare-the-chip-binding-and-mint-request).
+   The chip proof binds the network, collection, ID, URI, hash, issuer and initial owner.
+3. Provision the chip and verify its permanent binding. Use `mint-message` to
+   normalize the signature and generate the unsigned contract message.
+4. The authorized minter [signs and broadcasts through the native IPI CLI](docs/DEPLOYMENT.md#5-mint-and-confirm).
+   Check the indexed transaction and read back the issuance before releasing the item.
+
+Never enter an account seed or a chip private key into this CLI. **Do not send
+funds to the collection.** Contract executions reject attached funds and there
+is no withdrawal method for direct bank deposits. Pay chain gas separately.
+
+## Choose a deployment
+
+Version `0.2.0` implements `ipi-nft-chip-v2`. Use the
+[NTAG X DNA profile](protocol/ntag-x-dna-v2.json) for the approved Wasm checksum.
+The [finance-network deployment record](deployments/ipi-r1-finance-37905100-1.release.md)
+documents the collection verified on 23 November 2026. The
+[historical testnet release](deployments/ipi-testnet-1.release.md) uses the v1
+Java Card protocol. Always verify the target deployment before use.
+
+[Pokédex handoff](docs/DEPLOYMENT.md#hand-off-to-pokédex) uses
+`pokedex-deployment` to check the chain, collection, code ID, actual Wasm,
+protocol, version, absence of an upgrade administrator and expected minter.
+`verify-deployment` rechecks versioned profiles and the pinned minter. Keep
+code IDs as decimal strings and distribute the verified record through a trusted channel.
 
 ## Built for IPI secure elements
 
@@ -39,14 +103,6 @@ The [historical v0.1.0 testnet deployment](deployments/ipi-testnet-1.release.md)
   <br />
   <strong>Open source on-chain. A private key inside your object.</strong>
 </p>
-
-This GNU AGPL v3-licensed contract verifies chip proofs for the IPI NFT protocol. The Pokédex NTAG X DNA profile covers on-chip key generation, permanent NFT binding, signed mint proofs and fresh authenticity checks. Real-device qualification depends on the intended chip and provisioning process. [License](LICENSE) · [Chip protocol](docs/CHIP-PROTOCOL.md)
-
-The goal is simple: give a collectible, artwork or physical product an identity that can prove itself. Its public key is recorded on IPI. Its private key is generated and retained inside the secure element. A scan asks the chip for a new cryptographic proof, while the open-source contract lets anyone inspect how issuance, identity and ownership are enforced.
-
-[Explore the chip protocol](docs/CHIP-PROTOCOL.md) · [See the security design](#infinite-security-uniquely-yours)
-
-## The system at a glance
 
 ```mermaid
 flowchart LR
@@ -58,87 +114,23 @@ flowchart LR
     E[IPFS / HTTPS] -->|Hash-verified metadata| D
 ```
 
-| Component | Responsibility |
-| --- | --- |
-| **Chip** | Generates and retains its private key; signs proofs for its permanently locked binding. |
-| **Contract** | Records the NFT, chip public key, metadata commitment and owner; enforces current owner plus chip authorization. |
-| **SDK** | Constructs canonical messages, normalizes P-256 signatures, checks the deployment and authenticates fresh proofs. |
-| **CLI** | Prepares metadata and unsigned transaction messages; verifies deployments, transaction results and metadata. |
-| **IPI native node CLI** | Signs and broadcasts with IPI's own account/keyring implementation. |
-| **Pokédex NFT Station** | Provisions NTAG X DNA chips, exports mint messages and verifies issuance with the chip present. |
-
-**Ownership and authenticity are separate.** The owner's IPI account and the chip jointly authorize transfers. The chip proves possession of the key assigned to the item. Passing an item to another person does not automatically transfer its on-chain NFT, and transferring the NFT does not prove physical delivery.
-
-## Guarantees enforced by the contract
-
-- Only the configured minter can issue new NFTs. Minter rotation uses a two-step ownership handover.
-- Minting requires a valid chip signature bound to the **chain, collection, token ID, metadata URI, metadata hash, issuer and initial owner**.
-- The chip key, metadata URI and metadata hash are immutable after minting.
-- A token ID and a compressed chip public key can each be used once per collection. Burning preserves an issuance tombstone and never releases either identity.
-- Transfer, send and burn require owner plus chip action proof. Approval/operator records cannot bypass this policy. Reader proofs do not authorize ownership changes or payments.
-- The supported deployment has **no upgrade administrator**. The SDK verifies this together with the chain ID, collection address, code ID, Wasm checksum and protocol version.
-
-Cryptography proves control of a key. Establishing that the key was generated inside approved, non-exportable hardware also requires trusted provisioning and a qualified applet. See the [security model](SECURITY.md).
-
-## Quick start
-
-Requirements: **Node.js 24**, npm, Docker with Linux container support. Docker uses the pinned CosmWasm optimizer image and Rust 1.86.0; a host Rust installation is optional. On ARM hosts, Docker must support `linux/amd64` emulation. First builds download the toolchain dependencies and take longer.
-
-```sh
-npm ci --ignore-scripts
-npm test
-npm run test:contract
-npm run schema
-npm run build:contract
-npm run test:release
-```
-
-The build produces:
-
-```text
-artifacts/
-├── ipi_nft.wasm     # Optimized contract for MsgStoreCode
-├── checksums.txt    # SHA-256 checksum
-└── release.json     # Toolchain, source hashes, Git revision and artifact identity
-```
-
-`build:contract` also validates and runs the **actual optimized Wasm** in CosmWasm VM: instantiate → signed mint → proof verification → transfer → burn → rejected reissue. A failed build or VM test exits with an error. Only a fully successful run writes the release manifest.
-
-`release.json` records whether the checkout was dirty. Build again after committing when producing a release tied to an exact Git revision. Build artifacts are intentionally excluded from source control; distribute them with their manifest through your release process.
-
-## Prepare an item
-
-Create deterministic metadata from a PNG, JPEG or WebP image, up to 1 MiB:
-
-```sh
-npm run nft -- metadata \
-  --image ./my-item.png \
-  --name "IPI Object #1" \
-  --description "The first physical object in the collection." \
-  --out ./data/item-1
-```
-
-This creates the image copy, `metadata.json` and a manifest with content hashes and IPFS URIs. It **does not publish** the files. The generated URIs use **CIDv1 raw blocks**, not UnixFS wrapping. Publish and pin the exact image and metadata bytes before minting; the [deployment guide](docs/DEPLOYMENT.md#3-publish-the-item-metadata) provides matching Kubo commands.
-
-After a collection is deployed, the issuance flow is:
-
-1. Freeze and publish the metadata; select the token ID and initial owner.
-2. Create a mint request for that exact collection and item.
-3. Provision the chip: generate its key internally, lock the binding, read the public key and obtain the mint proof.
-4. Convert the card's DER signature into the canonical chain message.
-5. Have the authorized issuer sign and broadcast through the native IPI CLI.
-6. Confirm successful execution and read the issuance back from the chain.
-
-Complete commands, recovery rules and deployment configuration are in [DEPLOYMENT.md](docs/DEPLOYMENT.md). The CLI never accepts a chip private key.
+The hardware profile requires on-chip generation of a non-exportable NIST P-256
+(secp256r1) key and permanent binding to one NFT. The chip must prevent import,
+reset, rebinding and unrestricted signing. Account keys may independently use
+secp256k1 or secp256r1. Keep management credentials separate from both.
 
 ## Integrate a reader
+
+Supply `verifiedDeployment` with `chainId`, `rest`, `collection`, `codeId` and
+`wasmSha256`. Implement `card.prove` in your transport to compare the requested
+binding with the locked one and honor the abort signal.
 
 ```ts
 import { IpiNftClient, compactSignature } from "./dist/sdk/index.js";
 
 const client = new IpiNftClient(verifiedDeployment);
 const token = await client.authenticateChip("item-1", async ({ nonce, bindingHash, signal }) => {
-  // The card adapter checks the stored binding and obtains a signature over:
+  // The card adapter checks the stored binding and obtains a signature over
   // IPI_NFT_PROOF_V2 followed by one zero byte, the stored binding, and the nonce.
   const der = await card.prove({ nonce, bindingHash, signal });
   return compactSignature(der, "der");
@@ -147,63 +139,54 @@ const token = await client.authenticateChip("item-1", async ({ nonce, bindingHas
 console.log(token.owner); // Owner observed on IPI after authentication
 ```
 
-`verifiedDeployment` is an operator-approved record containing `chainId`, `rest`, `collection`, `codeId` and `wasmSha256`. `card.prove` is the transport adapter supplied by the reader application. The adapter must check the chip's locked binding against the supplied hash and honor the abort signal.
+The SDK gives each 32-byte random challenge one attempt and a default lifetime
+of 30 seconds. After verification it checks the deployment and issuance again,
+including burn state, key, binding, issuer and initial owner. It returns the
+owner observed on that second read. The REST node is trusted for chain state.
 
-`proofMessage(bindingHash, nonce)` returns the complete v2 proof message. A hashing card API receives the full message. A prehashed API receives its SHA-256 digest.
-
-The reader generates a random 32-byte nonce, permits one verification attempt and expires the challenge after 30 seconds. It checks chain status again after the card responds. REST queries rely on the configured trusted node; this SDK is not a light client.
+The [wire protocol](docs/CHIP-PROTOCOL.md) hashes the proof message once with
+SHA-256. A hashing card API takes the full `proofMessage(bindingHash, nonce)`.
+A prehashed API takes its digest. Contract JSON carries compressed public keys
+and low-S compact signatures in base64, and hashes and nonces in hex.
 
 ## Contract interface
 
-| Category | Messages |
+| Operation | Rules enforced by the [v2 contract](schema/ipi-nft.json) |
 | --- | --- |
-| Issuance | `mint`, `update_minter_ownership` |
-| CW721 execution | `transfer_nft`, `send_nft`, `approve`, `revoke`, `approve_all`, `revoke_all`, `burn` |
-| CW721 queries | `owner_of`, `nft_info`, `all_nft_info`, `num_tokens`, `tokens`, `all_tokens`, approvals and ownership queries |
-| IPI queries | `protocol`, `issuance`, `token_by_chip`, `verify_chip` |
+| `mint`, `update_minter_ownership` | The current minter issues tokens. A new minter must accept the handover. |
+| `transfer_nft`, `send_nft`, `burn` | The current owner signs the transaction. The chip signs a separate action with the current sequence and an expiry at most 1,000 blocks ahead. The expiry block itself is excluded. |
+| CW721 queries and approvals | Standard ownership, enumeration and approval queries remain available. Approvals cannot replace either required signature. |
+| `protocol`, `issuance`, `token_by_chip` | The chip key and metadata commitment stay fixed. A burned token leaves a permanent record, reserving its ID and key within the collection. |
+| `verify_chip` | Checks signature validity. The calling reader must enforce challenge freshness and single use. |
 
-JSON schemas are checked into [`schema/`](schema/). Public keys and signatures use base64 in contract messages; SHA-256 digests and nonces use hexadecimal. Token IDs and code IDs remain strings in the SDK. `verify_chip` is a mathematical signature check; callers must supply and track a fresh nonce to establish live possession.
+## Development and releases
 
-The contract exposes no metadata update, arbitrary extension execution, fund withdrawal or migration entry point. Do not attach funds to NFT executions. The IPI deployment must use `--no-admin` to prevent replacement with another contract.
+Read [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[OpenSpec guide](openspec/README.md). Run `npm run check:specs` for the
+[current specs](openspec/specs/) and archived changes. The [shared vectors](protocol/vectors.json) contain
+a public test key. Keep it out of production.
 
-## Repository map
-
-```text
-contracts/ipi-nft/  CosmWasm CW721 contract and integration tests
-sdk/               TypeScript protocol, trusted-node client and CLI
-tests/             SDK, reader and CLI tests
-protocol/          Shared Rust/TypeScript proof vector (test key only)
-schema/            Generated contract JSON schemas
-previews/          Independent ABI experiments for future deployments
-deployments/       Verified testnet record, release note and unconfigured template
-tools/wasm-tests/  Tests that execute the optimized artifact in CosmWasm VM
-scripts/           Pinned builds, Rust checks and release manifest
-openspec/          Current specifications, change plans and completed change history
-.agents/skills/    Shared OpenSpec workflows for coding agents
-docs/              Deployment, hardware protocol, readiness and review
-docs/assets/       README banner, secure-element icon and security artwork
-```
-
-## Development
-
-Contributors and coding agents start with [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the [OpenSpec guide](openspec/README.md). Current requirements live in [`openspec/specs/`](openspec/specs/); changes record their requirements, tasks and verification alongside the code.
+Contract builds need Docker with `linux/amd64` support or emulation. The
+[toolchain lock](toolchain.lock.json) pins Rust 1.86.0 and the optimizer.
+The first build downloads dependencies.
 
 ```sh
-npm run check:specs     # Strict OpenSpec and archived-task validation
-npm run check           # Strict TypeScript check
-npm test                # SDK and CLI tests
-npm run test:contract   # Rust formatting, Clippy and contract tests in Docker
-npm run format:rust     # Format Rust using the pinned toolchain
-npm run schema          # Regenerate the contract ABI
-npm run build:contract  # Optimize, validate, execute Wasm and write its manifest
-npm run test:release    # Verify the released v2 checksum and the Pokédex manifest export
-npm run test:preview    # Build and test the separately versioned lookup preview
-npm run nft -- help
+npm run test:contract
+npm run schema
+npm run build:contract
+npm run test:release
 ```
 
-Test coverage includes permission failures, modified mint commitments, cross-chain and cross-collection replay, canonical signatures, burn tombstones, CW721 approvals and receiver behavior, challenge replay/expiry, deployment mismatch, metadata tampering and CLI file protection. Hardware qualification remains a separate integration check; the recorded testnet deployment is not a mainnet certification.
+Review generated [schema changes](schema/). The build executes the optimized
+Wasm in [CosmWasm VM](tools/wasm-tests/) through mint, verification, transfer,
+burn and rejected reissue. After success, `artifacts/` contains `ipi_nft.wasm`,
+`checksums.txt` and `release.json`. Verify the manifest’s source hashes, Git
+revision and clean working tree before distribution. The release test compares
+the artifact to the pinned v2 checksum and checks the Pokédex export.
 
-The [issuance lookup preview](previews/issuance-lookup/README.md) adds typed lookup for future deployments. The approved Pokédex profile continues using the v2 artifact and published v2 schemas.
+Use `npm run test:preview` and `npm run schema:preview` only for the separate
+[typed issuance lookup preview](previews/issuance-lookup/README.md). Its Wasm
+and schemas belong to a future collection.
 
 ## Infinite security. Uniquely yours.
 
@@ -211,33 +194,19 @@ The [issuance lookup preview](previews/issuance-lookup/README.md) adds typed loo
   <img src="docs/assets/secure-element-dog.png" alt="IPI security guardian — a fierce dog in a neon-lit server room wearing an IPI secure element" width="560" />
 </p>
 
-<p align="center">
-  <strong>Built to resist counterfeiting. Built to resist hacking. Built to resist cloning.</strong><br />
-  <strong>Your object. Your identity. Uniquely yours.</strong>
-</p>
-
-An authentic item should be able to answer for itself. The IPI design gives each provisioned secure element its own signing key, locked to an NFT identity. Copying the artwork, reading the NFC data or recording an earlier signature does not provide the private key needed to answer the reader's next random challenge.
-
-### Asymmetric by design
-
-IPI NFT v2 uses **ECDSA on secp256r1 = NIST P-256** for object chips. Account wallets independently retain k1/r1 support. A private key is a secret scalar and its public key is a curve point; signature verification proves possession of that key, not physical proximity or hardware provenance.
-
-This asymmetry makes public verification possible: anyone can check a signature using the public key without receiving the private key. Readers do not need a shared collection-wide signing secret. Under the required hardware profile, the private key is generated inside the chip, cannot be exported or imported, and cannot be reset or rebound to another NFT. The applet signs only the defined NFT proof using its stored binding.
-
-### A fresh proof on every scan
-
-| Protection | How the IPI design provides it |
-| --- | --- |
-| **Resistance to counterfeiting** | A valid signature must match the chip public key and NFT binding recorded by the contract. |
-| **Resistance to key theft and cloning** | The required secure-element profile keeps the private key inside the chip; copying public data does not copy its signing ability. |
-| **Resistance to replay** | The reader generates a fresh 32-byte random challenge, allows one attempt and expires it after 30 seconds. |
-| **Permanent identity within a collection** | The contract fixes the chip key and metadata commitment at mint; burning never releases the key or token ID for reuse. |
-| **Ownership you control** | Current owner plus chip action proof govern transfers; reader proofs do not authorize transfers or payments. |
-
-**Infinite security is the ambition.** Protection depends on qualified hardware, the applet, trusted provisioning, the reader and physical integration. Fresh signatures alone cannot prevent a relay to a genuine remote chip or moving a genuine chip into another object. The [security model](SECURITY.md) explains these boundaries and the remaining qualification work.
+“Infinite security” is an ambition. A fresh proof establishes control of a key.
+Hardware provenance requires trusted provisioning. A genuine chip can still be
+relayed remotely or moved to another enclosure. On-chain ownership is separate
+from physical delivery and legal title. Reader proofs cannot authorize an
+ownership change or a payment. There is no key replacement or recovery route.
+Read the [security model](SECURITY.md) before choosing a chip or reader.
 
 ## License and provenance
 
-Copyright (c) 2026 IPI contributors. IPI NFT is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). `LICENSE` contains the complete, unmodified [official GNU AGPL v3 text](https://www.gnu.org/licenses/agpl-3.0.txt).
-
-The repository originally contained an upstream Stargaze demo; that application has been replaced with the IPI contract and tooling. The [previous MIT notice](docs/history/MIT-LICENSE.txt), original attribution in [UPSTREAM.md](UPSTREAM.md) and historical release notes in [docs/history/](docs/history/) are preserved. CW721 behavior builds on the separately licensed [public-awesome/cw-nfts](https://github.com/public-awesome/cw-nfts) implementation. Dependencies and generated OpenSpec skills retain their own licenses.
+Copyright (c) 2026 IPI contributors. IPI NFT uses the
+[GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`).
+The [official GNU text](https://www.gnu.org/licenses/agpl-3.0.txt),
+[previous MIT notice](docs/history/MIT-LICENSE.txt), [Stargaze attribution](UPSTREAM.md)
+and [historical release notes](docs/history/) document the project’s origins.
+CW721 uses [public-awesome/cw-nfts](https://github.com/public-awesome/cw-nfts).
+Dependencies and generated OpenSpec skills retain their own licenses.

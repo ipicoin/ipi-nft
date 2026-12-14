@@ -18,4 +18,20 @@ A well-formed locator can return `{"status":"absent"}` or a status of `active` o
 
 ## Verification
 
-From the repository root, run `npm run test:preview` to check the preview and build `artifacts/lookup-preview/ipi_nft_lookup_preview.wasm`. Its release manifest appears in the same directory after the optimized Wasm passes the IPI decoded Wasm size limit of 819,200 bytes and the CosmWasm VM test. The tests run mint, transfer and burn with the public v2 fixture and exercise both indexes. Run `npm run schema:preview` to regenerate the lookup schemas. [Lookup schemas](schema/), [v2 schema](../../schema/ipi-nft.json)
+Start with the [repository setup](../../README.md#quick-start) and Docker
+with `linux/amd64` support. From the repository root, run the preview checks
+and inspect any generated changes.
+
+```sh
+npm run test:preview
+npm run schema:preview
+git status --short -- previews/issuance-lookup/schema
+```
+
+Look in `artifacts/lookup-preview/` for `ipi_nft_lookup_preview.wasm` and
+`release.json`. The build enforces the 819,200-byte decoded Wasm limit.
+The optimized VM tests exercise both indexes through mint, transfer and burn
+with the public v2 fixture. The manifest is written after they pass.
+
+Compare the [lookup schemas](schema/) with the [released v2 ABI](../../schema/ipi-nft.json)
+when deciding which query names a reader can use.
