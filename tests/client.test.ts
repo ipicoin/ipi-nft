@@ -67,6 +67,16 @@ test("reader authenticates a fresh chip proof and returns the current on-chain o
   assert.equal(token.owner, v.issuer);
 });
 
+test("reader rejects a changed issuer or initial owner across the chip exchange", async () => {
+  for (const field of ["issuer", "initial_owner"] as const) {
+    const f = fixture();
+    await assert.rejects(f.client.authenticateChip(v.binding.tokenId, async ({ message }) => {
+      f.state.issuance[field] = field === "issuer" ? v.owner : v.issuer;
+      return sign(message);
+    }), /NFT changed/);
+  }
+});
+
 test("burn before or during chip authentication is rejected", async () => {
   const f = fixture(); f.state.issuance.burned = true;
   assert.equal((await f.client.getToken(v.binding.tokenId)).owner, null);
@@ -96,6 +106,23 @@ test("unconfigured deployments and unsafe endpoints fail closed", () => {
   for (const codeId of [null, 1, "0", "18446744073709551616", "01"]) assert.throws(() => validateDeployment({ ...deployment, codeId }));
   for (const rest of ["http://public.example", "file:///etc/passwd", "https://user:pass@example.com", "https://example.com?a=1", "https://example.com/#a"]) assert.throws(() => endpoint(rest));
   assert.equal(endpoint("http://127.0.0.1:1317/"), "http://127.0.0.1:1317");
+});
+
+test("REST endpoints preserve appended request paths and round-trip within the byte limit", () => {
+  for (const path of ["?", "#", "proxy?", "proxy#", "ó".repeat(90)]) {
+    assert.throws(() => endpoint("https://example.com/" + path), /REST endpoint/);
+  }
+  const rest = endpoint("https://example.com/ż/");
+  assert.equal(endpoint(rest), rest);
+});
+
+test("rejected REST responses cancel unread streams", async () => {
+  for (const init of [{ status: 403 }, { headers: { "content-length": "1048577" } }]) {
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({ cancel() { cancelled = true; } });
+    await assert.rejects(fetchJson("https://example.com", async () => new Response(stream, init)), /403|1 MiB/);
+    assert.ok(cancelled);
+  }
 });
 
 test("REST failures and oversized bodies are bounded and rejected", async () => {

@@ -23,8 +23,9 @@ function codeId(value: unknown): string {
 export function endpoint(raw: unknown): string {
   const url = new URL(text(raw, "REST endpoint", 512));
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  if ((url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) || url.username || url.password || url.search || url.hash) throw new Error("REST endpoint must use HTTPS (HTTP allowed only on loopback), without credentials, query or fragment");
-  return url.toString().replace(/\/+$/, "");
+  // URL.search and URL.hash omit empty delimiters, which still swallow an appended path.
+  if ((url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) || url.username || url.password || /[?#]/.test(url.href)) throw new Error("REST endpoint must use HTTPS (HTTP allowed only on loopback), without credentials, query or fragment");
+  return text(url.href.replace(/\/+$/, ""), "REST endpoint", 512);
 }
 export function validateDeployment(raw: unknown): Deployment {
   const d = record(raw, "deployment");
@@ -35,13 +36,13 @@ export function validateDeployment(raw: unknown): Deployment {
 }
 export async function fetchJson(url: string, fetchImpl: FetchLike = fetch, maxBytes = MAX_RESPONSE): Promise<Record<string, unknown>> {
   const response = await fetchImpl(url, { redirect: "error", signal: AbortSignal.timeout(15_000), headers: { accept: "application/json" } });
-  if (!response.ok) throw new Error(`IPI REST returned HTTP ${response.status}`);
-  if (Number(response.headers.get("content-length") ?? 0) > maxBytes) throw new Error(`REST response exceeds ${maxBytes / 1024 / 1024} MiB`);
-  if (!response.body) throw new Error("Empty REST response");
-  const reader = response.body.getReader();
+  const reader = response.body?.getReader();
   const chunks: Uint8Array[] = [];
   let length = 0;
   try {
+    if (!response.ok) throw new Error(`IPI REST returned HTTP ${response.status}`);
+    if (Number(response.headers.get("content-length") ?? 0) > maxBytes) throw new Error(`REST response exceeds ${maxBytes / 1024 / 1024} MiB`);
+    if (!reader) throw new Error("Empty REST response");
     while (true) {
       const chunk = await reader.read();
       if (chunk.done) break;
@@ -49,7 +50,7 @@ export async function fetchJson(url: string, fetchImpl: FetchLike = fetch, maxBy
       if (length > maxBytes) throw new Error(`REST response exceeds ${maxBytes / 1024 / 1024} MiB`);
       chunks.push(chunk.value);
     }
-  } finally { await reader.cancel(); }
+  } finally { await reader?.cancel(); }
   return record(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks))), "REST response");
 }
 export type Token = Binding & { actionSequence: string; publicKey: Uint8Array; burned: boolean; owner: string | null; issuer: string; initialOwner: string };
@@ -129,7 +130,11 @@ export class IpiNftClient {
     if (!challenge.verify(signature)) throw new Error("Chip authentication failed or challenge expired");
     // A burn or deployment change during reader interaction must fail closed.
     const current = await this.getToken(id);
-    if (current.burned || !Buffer.from(current.publicKey).equals(Buffer.from(token.publicKey)) || !Buffer.from(bindingHash(current)).equals(Buffer.from(bindingHash(token)))) throw new Error("NFT changed during authentication");
+    if (current.burned || current.issuer !== token.issuer || current.initialOwner !== token.initialOwner ||
+        !Buffer.from(current.publicKey).equals(Buffer.from(token.publicKey)) ||
+        !Buffer.from(bindingHash(current)).equals(Buffer.from(bindingHash(token)))) {
+      throw new Error("NFT changed during authentication");
+    }
     return current;
   }
 }
