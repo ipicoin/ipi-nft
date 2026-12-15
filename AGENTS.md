@@ -1,6 +1,6 @@
 # Working on IPI NFT
 
-IPI NFT connects physical objects to immutable chip identities in a CosmWasm CW721 collection on IPI. This repository contains the contract, TypeScript SDK, unsigned-message CLI and tests. It does not contain a qualified NFT applet, card transport, provisioning implementation or Pokédex NFT Station.
+IPI NFT connects physical objects to immutable chip identities in a CosmWasm CW721 collection on IPI. This repository contains the contract, TypeScript SDK, unsigned-message CLI, tests and a [native NTAG evaluation module](native/ntag/README.md). Qualified hardware, provisioning and NFT Pokédex remain separate. Verify native imports with `python3 -I -S native/ntag/build.py --check`. Run the Go tests from `native/ntag`.
 
 ## Start here
 

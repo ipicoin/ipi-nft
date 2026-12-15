@@ -1,0 +1,26 @@
+{
+  "repository": "ipi-tokenomy",
+  "revision": "f5272f87fbc2b15c3c08ca44231e2274c767078a",
+  "path": "lab/r1_native",
+  "files": {
+    "device/nxp/build-sdk.sh": "b6704d77b8f517e8ec9cba6cee3ddf793a34290c6bfef68cabea34a4512a1c54",
+    "device/nxp/build-session-worker.sh": "8db4c1338b9fea76340ab1e88d5245bf390c24288a28f05e2a084e2073acaaf0",
+    "device/nxp/raw-signer-test.c": "f0118b043af2312d8a00802b5a82e97e9ade96889c17e3ec1f8891df095b598c",
+    "device/nxp/raw-signer.c": "5b61b9b68eeb8ccdf2deefad525cbbd9694f1bcf12c7cc67749588028b437569",
+    "device/nxp/raw-signer.h": "972a12b0447b587cd5b259a3d68aa6fa4746b931b532b8da3606d73e7b3fb2e8",
+    "device/nxp/sdk-link-check.c": "aad7309d25449ea0ca9c42421fd3300de3111130e2feb3055b91f6776f3c2831",
+    "device/nxp/session-worker.c": "d0cd5d8b15a1ba65711c89f4618f000eac616b9e3a30039499d6ff4e0c56cfed",
+    "device/nxp/test-raw-signer.sh": "3f226b10fdcb26609d7090f2fa976684bb05e9ce503382b79358b3138acb9f09",
+    "device/nxpclient/client.go": "87cbed57f59ddaa1ea41a2c5f3f62677b52a8ec23565150e77fdf2d3875085d0",
+    "device/nxpcredentials/credentials.go": "864f8c7afa2d7e6210082de5526770cb59194c83ffda8e8b0b496982675dc535",
+    "device/nxpcredentials/paths.go": "1b664e65008ff5d2e76d83663ac5ebf484a0d1cd8cbeb3275ccecd8a90fdaa6d",
+    "device/nxpcredentials/validation.go": "eda2e72485bfceae2312c758e607c83266127a2a7379138956be704b2b9a3205",
+    "proof/canonical.go": "678c2ae365f2badb4166ae2f2e0d15981dbd21724875117aa0cd0a3f7ff8bbaf",
+    "proof/device_signature.go": "d83ca2d08be0d4b3f69d1676c958ed885f9977cc5d245d894f0197f3d3607a6f",
+    "proof/doc.go": "8f8d163f20ad27bebd087bcabe9eebab8c0f2726517096fba4beb6721d98fe3e",
+    "proof/intent.go": "50f38d3365ba4b5d79b1363f427d94bb49452fe347755f4038f96cd3503ba8a5",
+    "proof/preflight.go": "e1ffac97eb16b7ae1b2117a9442b7677b13b0a1ea23f52feb01a932aab089d51",
+    "proof/protocol.go": "fbddaf3f8ca441bf96e96e8e2b8807f7fbfb44a5b675663a9e075d9ecb678a66",
+    "proof/verify.go": "1ccab584a962046afd0fe28e1b0304707cd563e111dda769ce9c49ce5652ba49"
+  }
+}

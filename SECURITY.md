@@ -26,6 +26,8 @@ Executions reject attached funds. Direct bank sends to the contract cannot be pr
 
 ## Hardware guarantees require hardware
 
+The [native NTAG module](native/ntag/README.md) imports Tokenomy's evaluation worker and P-256 verifier. The worker accepts a digest from its trusted host. Restrict its use to the configured NFT reader and protect its credentials. The host enforces the purpose of the challenge. Hardware qualification still requires independent checks of binding, key policy and transport. A verified proof gives no authority over a wallet account.
+
 The contract can prove that a signature corresponds to a public key. It cannot distinguish a secure-element key from a software key or prove where generation happened. Non-exportability is enforced by the card OS, applet and provisioning policy, not by a JSON flag or blockchain assertion.
 
 Production provisioning must generate the key inside the chip, permanently lock the binding and disallow export, import, reset/rebind and unrestricted signing. GlobalPlatform management keys must be managed independently of NFT keys. A reused wallet profile is insufficient unless its exact capabilities have been reviewed for this purpose. The [chip protocol](docs/CHIP-PROTOCOL.md) defines the required lifecycle and qualification checks.

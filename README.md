@@ -25,10 +25,11 @@ ask the chip to sign a fresh challenge and look up the current on-chain owner.
 The owner and chip must both authorize a transfer, a send to a contract or a burn.
 
 This repository ships the [CosmWasm contract](contracts/ipi-nft/), [TypeScript SDK](sdk/)
-and a [CLI](sdk/cli.ts) that prepares unsigned messages. Bring your own reader
-adapter and account signer. The Pokédex NFT Station, provisioning software and
-chip implementation are separate projects. Hardware qualification and an
-independent security audit remain open.
+and a [CLI](sdk/cli.ts) that prepares unsigned messages. The optional
+[NTAG X DNA module](native/ntag/README.md) includes the original Tokenomy
+signer for authenticated reader evaluation and the verifier used by NFT
+Pokédex. The station, provisioning software and account signer are separate.
+Hardware qualification and an independent security audit remain open.
 
 | Choose a starting point | What you need |
 | --- | --- |
