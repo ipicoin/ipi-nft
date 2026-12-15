@@ -8,6 +8,7 @@ context: |
   NFT ownership is authoritative; transfer/send/burn require current owner plus a distinct chip action proof.
   The contract/SDK/CLI exist and a testnet deployment is recorded. No qualified NFT
   applet, card transport, provisioning implementation or Pokédex NFT Station is bundled.
+  The optional NTAG module provides evaluation code and local signature verification.
   The CLI prepares unsigned messages; native IPI tooling signs and broadcasts.
   SECURITY.md and docs/CHIP-PROTOCOL.md define trust boundaries and hardware requirements.
   Runtime versions and build pins live in package.json and toolchain.lock.json.
