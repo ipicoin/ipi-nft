@@ -42,6 +42,11 @@ jobs:
         run: npm run build:contract
       - name: Recheck the pinned v2 artifact and Pokédex handoff
         run: npm run test:release
+      - name: Validate IPI Digital, check its ABI and exercise optimized Wasm
+        run: |
+          bash digital/check.sh
+          git diff --exit-code -- digital/schema
+          test -z "$(git ls-files --others --exclude-standard -- digital/schema)"
       - name: Build the independent typed lookup preview
         run: npm run test:preview
       - name: Generate and check the lookup schemas
@@ -59,3 +64,5 @@ jobs:
             artifacts/ipi_nft.wasm
             artifacts/checksums.txt
             artifacts/release.json
+            digital/artifacts/ipi_digital.wasm
+            digital/artifacts/checksums.txt

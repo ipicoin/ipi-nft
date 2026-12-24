@@ -16,6 +16,7 @@ The user's requested scope controls whether work is planning-only or includes im
 | Area | Source and evidence | OpenSpec capability |
 | --- | --- | --- |
 | Issuance, transfers, burning, queries | `contracts/ipi-nft/`, `schema/`, contract integration tests | [nft-contract](openspec/specs/nft-contract/spec.md) |
+| Digital ownership and sales | `digital/`, `tools/wasm-tests/tests/digital.rs` | [digital-collection](openspec/specs/digital-collection/spec.md) |
 | Encoding and cryptography | `sdk/core.ts`, `contracts/ipi-nft/src/proof.rs`, `protocol/vectors.json` | [chip-proof-protocol](openspec/specs/chip-proof-protocol/spec.md) |
 | Trusted-node reader | `sdk/client.ts`, `tests/client.test.ts` | [reader-authentication](openspec/specs/reader-authentication/spec.md) |
 | Metadata and unsigned messages | `sdk/cli.ts`, `sdk/core.ts`, `tests/cli.test.ts` | [metadata-cli](openspec/specs/metadata-cli/spec.md) |
@@ -46,13 +47,14 @@ The user's requested scope controls whether work is planning-only or includes im
 
 ## Verification
 
-Use Node.js 24 and `npm ci --ignore-scripts`. OpenSpec 1.15.0 is locked as a development dependency; npm scripts use that local CLI. Docker supplies the pinned Rust/build toolchain and requires `linux/amd64` support. See `toolchain.lock.json` for exact pins.
+Use Node.js 24 and `npm ci --ignore-scripts`. OpenSpec 2.3.0 is locked as a development dependency; npm scripts use that local CLI. Docker supplies the pinned Rust/build toolchain and requires `linux/amd64` support. See `toolchain.lock.json` for exact pins.
 
 | Change | Relevant checks |
 | --- | --- |
 | Specs, instructions, contributor docs | `npm run check:specs`; check local links and inspect affected documentation |
 | SDK/CLI | `npm run check` and `npm test` |
 | Contract | `npm run test:contract` |
+| IPI Digital | `bash digital/check.sh` |
 | Contract ABI | `npm run schema`; inspect and commit generated `schema/` changes |
 | Proof protocol | SDK tests, contract tests, shared vectors and `npm run build:contract` |
 | Build/release | `npm run build:contract`, which executes the optimized Wasm and writes provenance only after success |

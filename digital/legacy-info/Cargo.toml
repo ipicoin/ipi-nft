@@ -1,0 +1,9 @@
+[package]
+name = "cw721"
+version = "0.16.0"
+edition = "2021"
+publish = false
+description = "Local legacy collection info DTO only. Not a CW721 implementation."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

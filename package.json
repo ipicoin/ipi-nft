@@ -39,5 +39,8 @@
     "@fission-ai/openspec": "2.3.0",
     "@types/node": "24.10.1",
     "typescript": "5.9.3"
+  },
+  "overrides": {
+    "skills": "1.12.1"
   }
 }

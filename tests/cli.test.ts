@@ -6,9 +6,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createServer } from "node:http";
 import { promisify } from "node:util";
-import { CONTRACT_NAME, CONTRACT_VERSION, hashHex, MAX_ACTION_CALLBACK_BYTES, PROTOCOL } from "../sdk/core.js";
+import { bech32 } from "@scure/base";
+import { actionMessage, CONTRACT_NAME, CONTRACT_VERSION, hashHex, MAX_ACTION_CALLBACK_BYTES, mintMessage, ownershipMessage, PROTOCOL } from "../sdk/core.js";
 import { bytes, png, vector as v } from "./helpers.js";
 const cli = resolve("dist/sdk/cli.js");
+const receiver = bech32.encode("ipi", bech32.toWords(new Uint8Array(32).fill(42)));
 const run = (...args: string[]) => execFileSync(process.execPath, [cli, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
 test("transaction verification requires the correct chain/hash, committed height and successful execution", async () => {
@@ -57,9 +59,55 @@ test("CLI creates metadata, verifies bytes, constructs proof-bound mint JSON and
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("CLI retains large IDs and refuses unknown options or pretend broadcasting", () => {
+test("collection-message requires an explicit chain ID before writing a file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ipi-collection-"));
+  try {
+    const out = join(dir, "instantiate.json");
+    const args = ["collection-message", "--name", "IPI", "--symbol", "IPI", "--issuer", v.issuer, "--out", out];
+    assert.throws(() => run(...args), /--chain-id/);
+    assert.equal(existsSync(out), false);
+    run(...args, "--chain-id", "ipi-local-9");
+    assert.equal(JSON.parse(readFileSync(out, "utf8")).expected_chain_id, "ipi-local-9");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("SDK and CLI reject the collection as initial owner before requesting or checking a proof", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ipi-mint-target-"));
+  try {
+    const owner = v.binding.collection;
+    const input = join(dir, "binding.json"), out = join(dir, "rejected.json");
+    writeFileSync(input, JSON.stringify({ ...v.binding, issuer: v.issuer, owner }));
+    assert.throws(() => mintMessage({ ...v.binding, issuer: v.issuer, owner, publicKey: bytes(v.publicKey),
+      signature: bytes(v.signatureCompact) }), /own collection/);
+    assert.throws(() => run("mint-request", "--binding", input, "--issuer", v.issuer, "--owner", owner, "--out", out), /own collection/);
+    assert.throws(() => run("mint-message", "--request", input, "--public-key", v.publicKey, "--signature", v.signatureDer, "--out", out), /own collection/);
+    assert.equal(existsSync(out), false);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("SDK and CLI reject the collection as recipient and require a 32-byte receiver for send", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ipi-action-target-"));
+  try {
+    const input = join(dir, "intent.json"), out = join(dir, "rejected.json");
+    for (const [action, target, reason] of [
+      ["transfer", v.binding.collection, /own collection/],
+      ["send", v.binding.collection, /own collection/],
+      ["send", v.issuer, /receiver contract/],
+    ] as const) {
+      const intent = { ...v.binding, owner: v.owner, action, target, sequence: "0", expiresHeight: "200" };
+      const sdkInput = { ...intent, payload: Buffer.alloc(0) };
+      assert.throws(() => actionMessage(sdkInput), reason);
+      assert.throws(() => ownershipMessage(sdkInput, bytes(v.publicKey), bytes(v.signatureCompact)), reason);
+      writeFileSync(input, JSON.stringify({ ...intent, payloadHex: "" }));
+      assert.throws(() => run("action-request", "--intent", input, "--out", out), reason);
+      assert.throws(() => run("action-message", "--request", input, "--public-key", v.publicKey, "--signature", v.signatureDer, "--out", out), reason);
+      assert.equal(existsSync(out), false);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("CLI refuses unknown options or pretend broadcasting", () => {
   assert.throws(() => run("transfer-message", "--token-id", "9007199254740993", "--recipient", v.owner));
-  assert.equal(JSON.parse(run("collection-message", "--name", "IPI", "--symbol", "IPI", "--issuer", v.issuer)).expected_chain_id, "ipi-testnet-1");
   for (const args of [["deploy"], ["burn-message", "--token-id", "1", "--broadcast", "true"], ["mint-message", "--private-key", "bad"]]) assert.notEqual(spawnSync(process.execPath, [cli, ...args]).status, 0);
 });
 
@@ -102,7 +150,8 @@ test("CLI creates action requests and verifies chip proof before emitting unsign
   const dir = mkdtempSync(join(tmpdir(), "ipi-action-"));
   try {
     for (const action of ["transfer", "send", "burn"]) {
-      const intent = { ...v.binding, action, owner: v.owner, target: action === "burn" ? "" : v.issuer, payloadHex: action === "send" ? "010203" : "", sequence: "9007199254740993", expiresHeight: "9007199254741093" };
+      const target = action === "burn" ? "" : action === "send" ? receiver : v.issuer;
+      const intent = { ...v.binding, action, owner: v.owner, target, payloadHex: action === "send" ? "010203" : "", sequence: "9007199254740993", expiresHeight: "9007199254741093" };
       const input = join(dir, action+"-input.json"), request = join(dir, action+"-request.json"), out = join(dir, action+"-message.json");
       writeFileSync(input, JSON.stringify(intent));
       run("action-request", "--intent", input, "--out", request);
@@ -110,7 +159,11 @@ test("CLI creates action requests and verifies chip proof before emitting unsign
       const signature = Buffer.from(sign(bytes(r.messageHex))).toString("hex");
       run("action-message", "--request", request, "--public-key", v.publicKey, "--signature", signature, "--format", "compact", "--out", out);
       const msg = JSON.parse(readFileSync(out,"utf8"));
-      assert.equal(msg[action === "burn" ? "burn" : action+"_nft"].authorization.sequence, intent.sequence);
+      const execute = msg[action === "burn" ? "burn" : action+"_nft"];
+      assert.equal(execute.authorization.sequence, intent.sequence);
+      assert.equal(execute.authorization.expires_height, intent.expiresHeight);
+      if (action === "transfer") assert.equal(execute.recipient, target);
+      if (action === "send") assert.equal(execute.contract, target);
       r.sequence = "9007199254740994"; writeFileSync(request,JSON.stringify(r));
       assert.throws(() => run("action-message", "--request", request, "--public-key", v.publicKey, "--signature", signature, "--format", "compact", "--out", join(dir,"bad.json")), /altered/);
     }
@@ -125,7 +178,7 @@ test("action CLI can prepare the largest supported callback and rejects the next
     const request = join(dir, "request.json");
     const output = join(dir, "execute.json");
     const callback = Buffer.alloc(MAX_ACTION_CALLBACK_BYTES, 0xab);
-    const intent = { ...v.binding, action: "send", owner: v.owner, target: v.binding.collection,
+    const intent = { ...v.binding, action: "send", owner: v.owner, target: receiver,
       payloadHex: callback.toString("hex"), sequence: "0", expiresHeight: "200" };
     writeFileSync(input, JSON.stringify(intent));
     run("action-request", "--intent", input, "--out", request);

@@ -1,8 +1,10 @@
 # Deploy and issue on IPI
 
-Run commands in the repository root using **Bash**. This guide uses **`ipi-testnet-1`** for the v2 deployment examples. The [historical v1 collection](../deployments/ipi-testnet-1.release.md) serves the Java Card profile. Pokédex uses a separate P-256 v2 collection for NTAG X DNA.
+For ordinary transfers and fixed-price purchases, use [IPI Digital](../digital/README.md). The following procedure covers the chip collection.
 
-The native IPI node executable and keyring must handle signing. The prototype account adapter supports Cosmos SDK secp256k1 and secp256r1 with SIGN_MODE_DIRECT. Select the account type and address derivation actually configured on the target chain; the historical testnet wallet instructions are not evidence of compatibility with a different account profile. The NFT chip key is a separate identity key and must never be used as the issuer's account key.
+Run commands in the repository root using **Bash**. Pokédex uses a separate P-256 v2 collection for NTAG X DNA. Choose the intended network explicitly and use a fresh deployment manifest for that network. The chip binding commits to both the chain ID and the collection address.
+
+The native IPI node executable and keyring must handle signing. The prototype account adapter supports Cosmos SDK secp256k1 and secp256r1 with SIGN_MODE_DIRECT. Select the account type and address derivation configured on the target chain. The NFT chip key is a separate identity key and must never be used as the issuer's account key.
 
 ## 1. Prepare a release and the operator environment
 
@@ -17,29 +19,29 @@ sha256sum artifacts/ipi_nft.wasm
 cat artifacts/release.json
 ```
 
-The contract uses CosmWasm 2.x, CW721 0.20 and secp256r1 (P256) verification. The build validates the module and executes it in CosmWasm VM 2.3.4. The public testnet node reported wasmd 0.60.8 and wasmvm 2.3.4 during the [readiness check](TESTNET-READINESS.md). Recheck live configuration and upload/instantiate permissions before deploying; the node can be upgraded independently of this repository.
+The contract uses CosmWasm 2.x, CW721 0.20 and secp256r1 (P256) verification. The build validates the module and executes it in CosmWasm VM 2.3.4. Check the target node's runtime versions, live configuration and upload/instantiate permissions before deploying.
 
 The approved Pokédex profile pins the Wasm tested by Tokenomy with Cosmos SDK k1 and r1 accounts. `npm run test:release` compares that checksum with the v2 artifact on disk and exercises the CLI export against a simulated node using the actual Wasm. [Approved NTAG X DNA profile](../protocol/ntag-x-dna-v2.json)
 
 For a tagged release, build from the committed checkout and archive `ipi_nft.wasm`, `checksums.txt` and `release.json` together. The manifest records the actual Wasm hash, pinned optimizer digest, source hashes, Git revision and dirty state. Never reuse another project's code ID, including a Card Vault code ID.
 
-Set the following for your installation. No gas price or executable name is guessed by this repository:
+Set the environment variables for your installation using trusted network configuration. Check your values before submitting a transaction.
 
 ```sh
-export IPI_CHAIN_ID=ipi-testnet-1
-export IPI_RPC=https://rpc-testnet.ipi.io
-export IPI_REST=https://rest-testnet.ipi.io
+: "${IPI_CHAIN_ID:?Set the intended IPI chain ID}"
+: "${IPI_RPC:?Set the RPC endpoint for that chain}"
+: "${IPI_REST:?Set the REST endpoint for that chain}"
 
-# Supply these values for your node installation and funded testnet account:
+# Supply these values for your node installation and funded account
 # export IPI_NODE_BIN=/absolute/path/to/the/native/ipi-node-binary
-# export IPI_KEY=your-testnet-key-name
+# export IPI_KEY=your-key-name
 # export IPI_KEYRING_BACKEND=os
 # export IPI_GAS_PRICES=...aipi
 
 : "${IPI_NODE_BIN:?Set the native IPI node binary path}"
-: "${IPI_KEY:?Set a funded testnet key name}"
+: "${IPI_KEY:?Set a funded key name}"
 : "${IPI_KEYRING_BACKEND:?Set the keyring backend used by your node}"
-: "${IPI_GAS_PRICES:?Set the current testnet gas price in aipi}"
+: "${IPI_GAS_PRICES:?Set the current gas price in aipi}"
 
 IPI_ISSUER=$("$IPI_NODE_BIN" keys show "$IPI_KEY" --address --keyring-backend "$IPI_KEYRING_BACKEND")
 export IPI_ISSUER
@@ -51,6 +53,7 @@ IPI_TX_ARGS=(
 )
 
 curl --fail --silent --show-error "$IPI_REST/cosmos/base/tendermint/v1beta1/node_info"
+curl --fail --silent --show-error "$IPI_RPC/status"
 "$IPI_NODE_BIN" query wasm params --node "$IPI_RPC" --output json
 ```
 
@@ -60,7 +63,7 @@ Verify that REST and RPC report the expected chain ID, the node is synchronized 
 
 Query `wasm list-code` and compare the code hashes with the release manifest. If the hash already exists, inspect its instances with `wasm list-contract-by-code`. Reuse an existing collection only after the Pokédex export below verifies its identity and minter.
 
-Create an unsigned collection message:
+Create an unsigned collection message. The CLI requires `--chain-id` and writes it into `expected_chain_id`. If you omit the flag, the command fails without creating a file.
 
 ```sh
 mkdir -p data
@@ -157,7 +160,7 @@ Retain a durable pinning/backup arrangement for both files. Minting commits the 
 
 ## 4. Prepare the chip binding and mint request
 
-Choose an ID and initial owner. IDs are case-sensitive strings of 1–128 ASCII letters, digits or `._:-`; an ID cannot be reused after burning.
+Choose an ID and initial owner. IDs are case-sensitive strings of 1–128 ASCII letters, digits or `._:-`. An ID cannot be reused after burning. The CLI and SDK reject the collection's own address as the initial owner. The example uses the issuer's account.
 
 ```sh
 export IPI_TOKEN_ID=item-1
@@ -183,19 +186,19 @@ The request contains `bindingSha256`, deterministic mint `nonce` and complete `m
 
 The future qualified applet must generate a new key internally, permanently commit the binding, export only its public key and sign the request using ECDSA/secp256r1/SHA-256. Provisioning must complete and be read back successfully before minting. There is no production software-key fallback or simulated-card mint command in this repository.
 
-Supply the real card response:
+Supply the real card response. This example uses the 64-byte compact signature from the [NTAG X DNA proof verifier](../native/ntag/README.md#nfc-and-pcsc). For a DER-encoded ECDSA response, select `--format der`.
 
 ```sh
 # export IPI_CHIP_PUBLIC_KEY=...  # SEC1 public key, 33 or 65 bytes, hexadecimal
-# export IPI_CHIP_SIGNATURE=...  # Java Card DER ECDSA signature, hexadecimal
+# export IPI_CHIP_SIGNATURE=...  # compact ECDSA signature, hexadecimal
 npm run nft -- mint-message \
   --request data/item-1/request.json \
   --public-key "$IPI_CHIP_PUBLIC_KEY" --signature "$IPI_CHIP_SIGNATURE" \
-  --format der --out data/item-1/mint.json
+  --format compact --out data/item-1/mint.json
 cat data/item-1/mint.json
 ```
 
-The CLI checks the request commitments, normalizes the key/signature, verifies the proof and writes the unsigned execute message. The wire signature is 64-byte compact `r || s` with low-S normalization. Do not pre-hash `messageHex` before using Java Card `ALG_ECDSA_SHA_256`; that API hashes the message itself.
+The CLI checks the request commitments, normalizes the key and signature, verifies the proof and writes the unsigned execute message. The wire signature is 64-byte compact `r || s` with low-S normalization. Hash the proof exactly once. A hashing API takes the full bytes decoded from `messageHex`. A prehashed API takes their SHA-256 digest.
 
 ## 5. Mint and confirm
 
@@ -228,4 +231,10 @@ Compare token ID, initial owner, public key, URI, metadata hash and binding with
 
 Rotate the minter through `update_minter_ownership` with `transfer_ownership`, then have the proposed new account call `accept_ownership`. An optional expiry is supported by CW Ownable. `renounce_ownership` permanently ends new issuance. Existing owners retain normal CW721 rights. Consult the generated execute schema before signing an administrative change.
 
-For transfer, send or burn, follow [owner and chip action preparation](OWNER-CHIP-ACTIONS.md) with `action-request` and `action-message`, then execute as the current NFT owner. An operator cannot substitute for the owner. A burn is permanent; it also causes chip authentication through this SDK to fail. Selling or handing over the physical object is a separate process from the on-chain transfer.
+## Wallet handoff and contract custody
+
+Follow [owner and chip action preparation](OWNER-CHIP-ACTIONS.md) with `action-request` and `action-message`. Check the signed recipient, sequence and expiry height before submitting the unsigned message through the current owner's keyring. An operator cannot substitute for the owner. Confirm successful execution and query the new owner before handing over the physical object.
+
+Use `transfer` for wallet handoffs. It accepts a 20-byte or 32-byte IPI address and runs no callback. Use `send` for a receiver contract that implements the NFT callback. The CLI and SDK require a 32-byte IPI address for `send` and reject the collection's own address for both actions. A valid address alone cannot establish that the receiver can release the NFT. Test deposit and release with chip authorization on a disposable collection before using contract custody.
+
+A burn is permanent and causes chip authentication through this SDK to fail.

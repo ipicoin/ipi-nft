@@ -13,7 +13,7 @@ npm run check
 npm test
 ```
 
-OpenSpec 1.15.0 is included in the locked development dependencies. Use npm scripts or `npx --no-install openspec` so the checkout's version is selected.
+OpenSpec 2.3.0 is included in the locked development dependencies. Use npm scripts or `npx --no-install openspec` so the checkout's version is selected.
 
 ## Submit a focused change
 
