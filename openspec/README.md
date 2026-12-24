@@ -2,7 +2,7 @@
 
 This directory records the system's requirements and the changes made to them. Start with [AGENTS.md](../AGENTS.md) for project boundaries and [CONTRIBUTING.md](../CONTRIBUTING.md) for setup.
 
-The project uses OpenSpec **1.15.0**, the standard `spec-driven` schema and English artifacts. The CLI is locked in npm development dependencies; no global install is needed after `npm ci --ignore-scripts`.
+The project uses OpenSpec **2.3.0**, the standard `spec-driven` schema and English artifacts. The CLI is locked in npm development dependencies; no global install is needed after `npm ci --ignore-scripts`.
 
 ## Current capabilities and evidence
 
@@ -11,6 +11,7 @@ The specs capture existing behavior and integration constraints, including the s
 | Capability | Main spec | Implementation and verification evidence |
 | --- | --- | --- |
 | NFT collection | [nft-contract](specs/nft-contract/spec.md) | [contract](../contracts/ipi-nft/src/contract.rs), [messages](../contracts/ipi-nft/src/msg.rs), [state](../contracts/ipi-nft/src/state.rs), [contract tests](../contracts/ipi-nft/tests/contract.rs), [ABI](../schema/ipi-nft.json) |
+| IPI Digital | [digital-collection](specs/digital-collection/spec.md) | [Contract and release](../digital/README.md), [native tests](../digital/tests/market.rs), [VM test](../tools/wasm-tests/tests/digital.rs) |
 | Chip proof bytes | [chip-proof-protocol](specs/chip-proof-protocol/spec.md) | [protocol](../docs/CHIP-PROTOCOL.md), [Rust encoding](../contracts/ipi-nft/src/proof.rs), [SDK encoding](../sdk/core.ts), [shared fixture](../protocol/vectors.json), [Rust fixture test](../contracts/ipi-nft/tests/protocol.rs), [SDK tests](../tests/core.test.ts) |
 | Reader authentication | [reader-authentication](specs/reader-authentication/spec.md) | [client](../sdk/client.ts), [challenge](../sdk/core.ts), [reader tests](../tests/client.test.ts) |
 | Metadata and messages | [metadata-cli](specs/metadata-cli/spec.md) | [core](../sdk/core.ts), [CLI](../sdk/cli.ts), [CLI tests](../tests/cli.test.ts), [deployment procedures](../docs/DEPLOYMENT.md) |

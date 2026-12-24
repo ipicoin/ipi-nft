@@ -1,0 +1,22 @@
+{
+  "chainId": "ipi-r1-finance-37905100-1",
+  "rest": "http://127.0.0.1:11317",
+  "collection": "ipi1nc5tatafv6eyq7llkr2gv50ff9e22mnf70qgjlv737ktmt4eswrq5df8fy",
+  "codeId": "2",
+  "wasmSha256": "d315bbd60df038f07eba2d748a683ca7b947d6379f9384edc8870e9678e30031",
+  "name": "IPI Digital",
+  "symbol": "IPID",
+  "minter": "ipi1p6v55f02nfyuhk4e3srmt9vua5pqmpd9j2rkzr",
+  "admin": null,
+  "contractVersion": "1.0.0",
+  "storeTxHash": "14ECEA05EEFABD0E450A1AD0DFCC477A2118682487A5CFF2473C571FAF6D6B87",
+  "storeHeight": "2275652",
+  "instantiateTxHash": "D17E1570CDB84709EC5437CAB9256D3C9FD1B87748362868700F9337497A0738",
+  "instantiateHeight": "2275662",
+  "storeFeeAipi": "5100000000000000",
+  "instantiateFeeAipi": "500000000000000",
+  "deployedOn": "2026-12-21",
+  "sourceDigest": "0a6e0c85560f495c3329bb0eaceaf5045cb3c3945a5ed0562c81d99441705354",
+  "wasmBytes": 614826,
+  "optimizer": "cosmwasm/optimizer@sha256:7e0b9229c1a4118d0c9a2af2e7f5d95a91f264c26a2ce5681c779926e74d7f85"
+}

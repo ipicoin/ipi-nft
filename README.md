@@ -33,6 +33,7 @@ Hardware qualification and an independent security audit remain open.
 
 | Choose a starting point | What you need |
 | --- | --- |
+| [Trade IPI Digital](digital/README.md) | A funded R1 account and a CosmWasm signer. Digital tokens have a separate contract and no chip proof. |
 | [Prepare an item](#prepare-an-item) | An image and Node.js 24. Metadata preparation works offline. |
 | [Integrate a reader](#integrate-a-reader) | A trusted deployment record, a REST node and a chip adapter. |
 | [Issue a collection](docs/DEPLOYMENT.md) | A verified release, a native IPI account and an approved provisioning process. |

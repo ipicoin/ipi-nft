@@ -4,7 +4,8 @@ cd "$(dirname "$0")/.."
 case "${1:-v2}" in
   v2) set -- ;;
   preview) set -- --features lookup-preview preview_wasm ;;
-  *) echo 'Usage: scripts/test-wasm.sh [v2|preview]' >&2; exit 1 ;;
+  digital) set -- --test digital -- --ignored ;;
+  *) echo 'Usage: scripts/test-wasm.sh [v2|preview|digital]' >&2; exit 1 ;;
 esac
 image='cosmwasm/optimizer@sha256:7e0b9229c1a4118d0c9a2af2e7f5d95a91f264c26a2ce5681c779926e74d7f85'
 docker run --rm --platform linux/amd64 \
