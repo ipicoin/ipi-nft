@@ -2,6 +2,7 @@ use cosmwasm_std::{testing::MockApi, to_json_binary, Addr, Binary, Empty};
 use cw_multi_test::{App, AppBuilder, ContractWrapper, Executor};
 use ipi_nft::{
     contract::{execute, instantiate, query},
+    error::ContractError,
     msg::{ActionAuthorization, ExecuteMsg, InstantiateMsg},
     proof::{binding_hash, mint_nonce, proof_hash},
     state::Issuance,
@@ -85,9 +86,24 @@ impl Fixture {
         target: &str,
         payload: &[u8],
     ) -> ActionAuthorization {
+        self.authorization_at_height(
+            id,
+            action,
+            target,
+            payload,
+            self.app.block_info().height + 100,
+        )
+    }
+    fn authorization_at_height(
+        &self,
+        id: &str,
+        action: &str,
+        target: &str,
+        payload: &[u8],
+        expiry: u64,
+    ) -> ActionAuthorization {
         let record: Issuance =
             serde_json::from_value(self.query(json!({"issuance":{"token_id":id}}))).unwrap();
-        let expiry = self.app.block_info().height + 100;
         let digest = ipi_nft::proof::action_hash(
             record.extension.binding_sha256.as_slice(),
             action,
@@ -148,6 +164,58 @@ fn mint_exposes_standard_cw721_metadata_and_enumeration() {
         f.owner.as_str()
     );
 }
+#[test]
+fn wallet_pages_follow_transfer_and_burn_while_issuance_survives() {
+    let mut f = Fixture::new();
+    f.mint("item-2", 7);
+    f.mint("item-3", 8);
+    f.mint("item-10", 9);
+    let page = |f: &Fixture, owner: &Addr, after: Option<&str>| {
+        f.query(json!({"tokens":{"owner":owner,"start_after":after,"limit":2}}))["tokens"].clone()
+    };
+    assert_eq!(page(&f, &f.owner, None), json!(["item-10", "item-2"]));
+    assert_eq!(page(&f, &f.owner, Some("item-2")), json!(["item-3"]));
+    assert_eq!(page(&f, &f.other, None), json!([]));
+
+    f.app
+        .execute_contract(
+            f.owner.clone(),
+            f.collection.clone(),
+            &ExecuteMsg::TransferNft {
+                recipient: f.other.to_string(),
+                token_id: "item-2".into(),
+                authorization: f.authorization("item-2", "transfer", f.other.as_str(), &[]),
+            },
+            &[],
+        )
+        .unwrap();
+    assert_eq!(page(&f, &f.owner, None), json!(["item-10", "item-3"]));
+    assert_eq!(page(&f, &f.other, None), json!(["item-2"]));
+    assert_eq!(f.query(json!({"num_tokens":{}}))["count"], 3);
+
+    f.app
+        .execute_contract(
+            f.other.clone(),
+            f.collection.clone(),
+            &ExecuteMsg::Burn {
+                token_id: "item-2".into(),
+                authorization: f.authorization("item-2", "burn", "", &[]),
+            },
+            &[],
+        )
+        .unwrap();
+    assert_eq!(page(&f, &f.other, None), json!([]));
+    assert_eq!(
+        f.query(json!({"all_tokens":{}}))["tokens"],
+        json!(["item-10", "item-3"])
+    );
+    assert_eq!(f.query(json!({"num_tokens":{}}))["count"], 2);
+    let record = f.query(json!({"issuance":{"token_id":"item-2"}}));
+    assert_eq!(record["burned"], true);
+    assert_eq!(record["action_sequence"], "2");
+    assert_eq!(record["initial_owner"], f.owner.as_str());
+}
+
 #[test]
 fn mint_rejects_unauthorized_sender_and_every_changed_commitment() {
     let mut f = Fixture::new();
@@ -699,6 +767,31 @@ fn send_delivers_callback_and_custody_release_requires_the_receiver_and_chip() {
             None,
         )
         .unwrap();
+    let authorization = f.authorization("item-1", "send", target.as_str(), b"payload");
+    let error = f
+        .app
+        .execute_contract(
+            f.owner.clone(),
+            f.collection.clone(),
+            &ExecuteMsg::SendNft {
+                contract: target.to_string(),
+                token_id: "item-1".into(),
+                msg: Binary::from(b"changed".as_slice()),
+                authorization: authorization.clone(),
+            },
+            &[],
+        )
+        .unwrap_err();
+    assert!(matches!(
+        error.downcast_ref::<ContractError>(),
+        Some(ContractError::InvalidProof)
+    ));
+    assert_eq!(f.owner("item-1"), f.owner.as_str());
+    assert_eq!(
+        f.query(json!({"issuance":{"token_id":"item-1"}}))["action_sequence"],
+        "0"
+    );
+
     f.app
         .execute_contract(
             f.owner.clone(),
@@ -707,7 +800,7 @@ fn send_delivers_callback_and_custody_release_requires_the_receiver_and_chip() {
                 contract: target.to_string(),
                 token_id: "item-1".into(),
                 msg: Binary::from(b"payload".as_slice()),
-                authorization: f.authorization("item-1", "send", target.as_str(), b"payload"),
+                authorization,
             },
             &[],
         )
@@ -817,20 +910,39 @@ fn action_authorizations_are_bound_expiring_and_never_revive() {
         .app
         .execute_contract(f.owner.clone(), f.collection.clone(), &expired, &[])
         .is_err());
-    let mut too_far = f.authorization("item-1", "burn", "", &[]);
-    too_far.expires_height = (f.app.block_info().height + 1001).into();
-    assert!(f
-        .app
-        .execute_contract(
+}
+
+#[test]
+fn signed_actions_require_one_to_one_thousand_remaining_blocks() {
+    for remaining in [0, 1, 1000, 1001] {
+        let mut f = Fixture::new();
+        f.mint("item-1", 7);
+        let expiry = f.app.block_info().height + remaining;
+        let authorization = f.authorization_at_height("item-1", "burn", "", &[], expiry);
+        let result = f.app.execute_contract(
             f.owner.clone(),
             f.collection.clone(),
             &ExecuteMsg::Burn {
                 token_id: "item-1".into(),
-                authorization: too_far
+                authorization,
             },
-            &[]
-        )
-        .is_err());
+            &[],
+        );
+        let record = f.query(json!({"issuance":{"token_id":"item-1"}}));
+        if remaining == 1 || remaining == 1000 {
+            result.unwrap();
+            assert_eq!(record["burned"], true);
+            assert_eq!(record["action_sequence"], "1");
+        } else {
+            assert!(matches!(
+                result.unwrap_err().downcast_ref::<ContractError>(),
+                Some(ContractError::Invalid("action sequence or expiry"))
+            ));
+            assert_eq!(record["burned"], false);
+            assert_eq!(record["action_sequence"], "0");
+            assert_eq!(f.owner("item-1"), f.owner.as_str());
+        }
+    }
 }
 
 #[test]

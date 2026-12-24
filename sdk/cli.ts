@@ -4,7 +4,7 @@ import { resolve, join } from "node:path";
 import { parseArgs } from "node:util";
 import {
   actionMessage, ownershipMessage, type ActionInput, address, bindingHash, compactSignature, compressedPublicKey, hexBytes, metadata, mintMessage,
-  MAX_ACTION_CALLBACK_BYTES, mintNonce, proofMessage, record, text, tokenId, validateBinding, verifyMetadata, type Binding,
+  MAX_ACTION_CALLBACK_BYTES, mintNonce, nftDestination, proofMessage, record, text, tokenId, validateBinding, verifyMetadata, type Binding,
 } from "./core.js";
 import { fetchJson, IpiNftClient, validateDeployment, endpoint, POKEDEX_NTAG_PROFILE } from "./client.js";
 
@@ -54,7 +54,7 @@ const HELP = `IPI NFT — contract messages, metadata and verification (no priva
 
 npm run nft -- <command> [options]
   metadata             --image FILE --name NAME [--description TEXT] --out NEW_DIRECTORY
-  collection-message   --name NAME --symbol SYMBOL --issuer IPI_ADDRESS [--chain-id ID] [--out FILE]
+  collection-message   --name NAME --symbol SYMBOL --issuer IPI_ADDRESS --chain-id ID [--out FILE]
   mint-request         --binding FILE --issuer IPI_ADDRESS --owner IPI_ADDRESS --out FILE
   mint-message         --request FILE --public-key HEX --signature HEX [--format der|compact] --out FILE
   action-request       --intent FILE --out FILE
@@ -99,16 +99,16 @@ async function main() {
     output({ tokenUri: result.tokenUri, metadataSha256: result.metadataSha256, imageUri: result.value.image, imageSha256: result.value.image_sha256, published: false }, join(out, "manifest.json"));
     output({ directory: out, tokenUri: result.tokenUri, metadataSha256: result.metadataSha256, published: false });
   } else if (command === "collection-message") {
-    output({ name: text(required("name"), "name", 128), symbol: text(required("symbol"), "symbol", 32), minter: address(required("issuer")), expected_chain_id: text(optional("chain-id") ?? "ipi-testnet-1", "chain ID", 128) }, optional("out"));
+    output({ name: text(required("name"), "name", 128), symbol: text(required("symbol"), "symbol", 32), minter: address(required("issuer")), expected_chain_id: text(required("chain-id"), "chain ID", 128) }, optional("out"));
   } else if (command === "mint-request") {
     const binding = validateBinding(jsonFile(required("binding")) as Binding);
-    const issuer = address(required("issuer")); const owner = address(required("owner"));
+    const issuer = address(required("issuer")); const owner = nftDestination(required("owner"), binding.collection, "owner");
     const hash = bindingHash(binding); const nonce = mintNonce(issuer, owner);
     output({ ...binding, issuer, owner, bindingSha256: Buffer.from(hash).toString("hex"), nonce: Buffer.from(nonce).toString("hex"), messageHex: Buffer.from(proofMessage(hash, nonce)).toString("hex") }, required("out"));
   } else if (command === "mint-message") {
     const request = jsonFile(required("request"));
     const binding = validateBinding(request as Binding);
-    const issuer = address(request.issuer); const owner = address(request.owner);
+    const issuer = address(request.issuer); const owner = nftDestination(request.owner, binding.collection, "owner");
     const expected = proofMessage(bindingHash(binding), mintNonce(issuer, owner));
     if (request.bindingSha256 !== Buffer.from(bindingHash(binding)).toString("hex") || request.nonce !== Buffer.from(mintNonce(issuer, owner)).toString("hex") || request.messageHex !== Buffer.from(expected).toString("hex")) throw new Error("Issuance request was altered");
     const format = optional("format") ?? "der";

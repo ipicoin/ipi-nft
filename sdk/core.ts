@@ -37,6 +37,11 @@ export function address(value: unknown, label = "IPI address", contract = false)
     return value;
   } catch { throw new Error(`Invalid ${label}`); }
 }
+export function nftDestination(value: unknown, collection: string, role: "owner" | "recipient" | "receiver contract"): string {
+  const destination = address(value, role, role === "receiver contract");
+  if (destination === collection) throw new Error("An NFT cannot be held by its own collection");
+  return destination;
+}
 export function tokenId(value: unknown): string {
   if (typeof value !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(value)) throw new Error("Invalid token ID");
   return value;
@@ -112,9 +117,9 @@ export class ChipChallenge {
 export type MintInput = Binding & { issuer: string; owner: string; publicKey: Uint8Array; signature: Uint8Array };
 export function mintMessage(input: MintInput) {
   const b = validateBinding(input);
+  const owner = nftDestination(input.owner, b.collection, "owner");
   const publicKey = compressedPublicKey(input.publicKey);
   const signature = compactSignature(input.signature, "compact");
-  const owner = address(input.owner, "owner");
   if (!verifyChipSignature(publicKey, bindingHash(b), mintNonce(input.issuer, owner), signature)) throw new Error("Chip proof does not match this mint");
   return { mint: {
     token_id: b.tokenId, owner, token_uri: b.tokenUri, metadata_sha256: b.metadataSha256,
@@ -165,7 +170,7 @@ export function actionMessage(input: ActionInput): Uint8Array {
   const binding = bindingHash(input);
   const owner = address(input.owner);
   if (!["transfer", "send", "burn"].includes(input.action)) throw new Error("Invalid action");
-  const target = input.action === "burn" ? "" : address(input.target);
+  const target = input.action === "burn" ? "" : nftDestination(input.target, input.collection, input.action === "send" ? "receiver contract" : "recipient");
   if (target !== input.target || !(input.payload instanceof Uint8Array) || input.payload.length > MAX_ACTION_CALLBACK_BYTES || (input.action !== "send" && input.payload.length !== 0)) throw new Error("Invalid action target or payload");
   const sequence = Buffer.alloc(8), expiry = Buffer.alloc(8);
   sequence.writeBigUInt64BE(uint64(input.sequence)); expiry.writeBigUInt64BE(uint64(input.expiresHeight));
