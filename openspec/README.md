@@ -2,7 +2,7 @@
 
 This directory records the system's requirements and the changes made to them. Start with [AGENTS.md](../AGENTS.md) for project boundaries and [CONTRIBUTING.md](../CONTRIBUTING.md) for setup.
 
-The project uses OpenSpec **2.3.0**, the standard `spec-driven` schema and English artifacts. The CLI is locked in npm development dependencies; no global install is needed after `npm ci --ignore-scripts`.
+The project uses OpenSpec **2.3.0**, the standard `spec-driven` schema and English artifacts. Follow [Quick start](../README.md#quick-start) to provide the sibling ROM client and host before `npm ci --ignore-scripts`. The locked development dependencies include the OpenSpec CLI.
 
 ## Current capabilities and evidence
 
@@ -13,11 +13,11 @@ The specs capture existing behavior and integration constraints, including the s
 | NFT collection | [nft-contract](specs/nft-contract/spec.md) | [contract](../contracts/ipi-nft/src/contract.rs), [messages](../contracts/ipi-nft/src/msg.rs), [state](../contracts/ipi-nft/src/state.rs), [contract tests](../contracts/ipi-nft/tests/contract.rs), [ABI](../schema/ipi-nft.json) |
 | IPI Digital | [digital-collection](specs/digital-collection/spec.md) | [Contract and release](../digital/README.md), [native tests](../digital/tests/market.rs), [VM test](../tools/wasm-tests/tests/digital.rs) |
 | Chip proof bytes | [chip-proof-protocol](specs/chip-proof-protocol/spec.md) | [protocol](../docs/CHIP-PROTOCOL.md), [Rust encoding](../contracts/ipi-nft/src/proof.rs), [SDK encoding](../sdk/core.ts), [shared fixture](../protocol/vectors.json), [Rust fixture test](../contracts/ipi-nft/tests/protocol.rs), [SDK tests](../tests/core.test.ts) |
-| Reader authentication | [reader-authentication](specs/reader-authentication/spec.md) | [client](../sdk/client.ts), [challenge](../sdk/core.ts), [reader tests](../tests/client.test.ts) |
-| Metadata and messages | [metadata-cli](specs/metadata-cli/spec.md) | [core](../sdk/core.ts), [CLI](../sdk/cli.ts), [CLI tests](../tests/cli.test.ts), [deployment procedures](../docs/DEPLOYMENT.md) |
+| Reader authentication | [reader-authentication](specs/reader-authentication/spec.md) | [client](../sdk/client.ts), [challenge](../sdk/core.ts), [adapter](../sdk/reader.ts), [ROM decisions](../rom/reader.rs), [reader tests](../tests/client.test.ts) |
+| Metadata and messages | [metadata-cli](specs/metadata-cli/spec.md) | [CLI](../sdk/cli.ts), [planner](../rom/cli.rs), [journal](../sdk/journal.ts), [persistent resources](../rom/mod.rs), [CLI tests](../tests/cli.test.ts) |
 | Build and release | [build-release](specs/build-release/spec.md) | [toolchain pins](../toolchain.lock.json), [build](../scripts/build-contract.sh), [manifest](../scripts/release-manifest.mjs), [VM test](../tools/wasm-tests/tests/wasm.rs), [CI](../.github/workflows/ci.yml), [testnet record](../deployments/ipi-testnet-1.json) |
 | Typed issuance lookup | [issuance-lookup](specs/issuance-lookup/spec.md) | [preview implementation and testing](../previews/issuance-lookup/README.md) |
-| Hardware boundary | [hardware-boundary](specs/hardware-boundary/spec.md) | [security model](../SECURITY.md), [required applet lifecycle](../docs/CHIP-PROTOCOL.md), [status](../README.md) |
+| Hardware boundary | [hardware-boundary](specs/hardware-boundary/spec.md) | [security model](../SECURITY.md), [required applet lifecycle](../docs/CHIP-PROTOCOL.md), [NTAG verifier and evaluation reader](../native/ntag/README.md) |
 | AI collaboration | [ai-workflow](specs/ai-workflow/spec.md) | [agent guide](../AGENTS.md), [config](config.yaml), [shared skills](../.agents/skills/), [contributor guide](../CONTRIBUTING.md) |
 
 Specs are requirements, source/tests are implementation evidence, and active deltas are proposed changes. Investigate disagreements before changing either. Historical review/readiness documents and recorded deployment data retain their dates; they do not establish current network state. The runtime support note in [SECURITY.md](../SECURITY.md) remains relevant when planning production work.
@@ -99,7 +99,15 @@ Keep generated skill instructions intact. Put project rules in `config.yaml` and
 
 ## What validation establishes
 
-`npm run check:specs` strictly validates main specs and active changes, then checks archived task completion. CI runs the same command after installing the lockfile. This checks document structure and workflow integrity; code/spec correspondence still requires review and the relevant runtime tests.
+`npm run check:specs` strictly validates main specs and active changes, then checks archived task completion. CI runs the same command after installing the lockfile.
+
+Use `npm test` for the SDK and CLI. With an approved v2 Wasm file on disk,
+`npm run test:release` also exercises [deployment export](../tests/integration/pokedex-deployment.test.ts)
+against a simulated node. For shared reader behavior, run `npm run verify:rom`
+in the sibling integration repository. Its `tests/nft-rom.test.mjs` covers
+deployment identity, owner changes, proof exchange and host failure across
+the SDK, NFT Pokédex and Wallet. The full workspace command also checks
+upstream NTAG fixtures and requires a separate Tokenomy checkout.
 
 Protocol, ABI, contract, release and hardware work have different evidence requirements. In particular, mocked readers and public test vectors do not qualify a real chip, defeat relays or certify a production deployment.
 

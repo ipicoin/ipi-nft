@@ -3,7 +3,11 @@
 ## Purpose
 Keep future secure-element integration requirements explicit while accurately describing the software and hardware evidence currently available.
 
-Evidence: `SECURITY.md`, `docs/CHIP-PROTOCOL.md`, `README.md`, `docs/DEPLOYMENT.md`. Hardware requirements here are acceptance criteria for a future integration, not evidence that a qualified applet ships in this repository.
+The [security model](../../../SECURITY.md), [chip protocol](../../../docs/CHIP-PROTOCOL.md)
+and [provisioning guidance](../../../docs/DEPLOYMENT.md) define the qualification boundary.
+The [NTAG build](../../../native/ntag/README.md) checks local imports against
+[pinned hashes](../../../native/ntag/tokenomy.lock.json). The [worker tests](../../../native/ntag/device/nxpclient/nft_test.go)
+use a simulated transport. Hardware qualification requires separate physical evidence.
 
 ## Requirements
 

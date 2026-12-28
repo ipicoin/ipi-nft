@@ -2,7 +2,12 @@
 
 ## Purpose
 
-Define independently issued digital NFTs for IPI accounts and atomic sales. Evidence lives in digital/src, digital/tests and tools/wasm-tests/tests/digital.rs.
+Define independently issued digital NFTs for IPI accounts and atomic sales.
+
+The [Digital contract](../../../digital/src/lib.rs) has its own [ABI](../../../digital/schema/ipi-digital.json).
+[Market tests](../../../digital/tests/market.rs) cover rollback. The [VM test](../../../tools/wasm-tests/tests/digital.rs)
+checks ownership and the seller payout message. The [build guide](../../../digital/README.md#reproduce-the-build)
+distinguishes these checks from Wallet's local purchase review.
 
 ## Requirements
 

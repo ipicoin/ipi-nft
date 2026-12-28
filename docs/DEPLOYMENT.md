@@ -8,6 +8,11 @@ The native IPI node executable and keyring must handle signing. The prototype ac
 
 ## 1. Prepare a release and the operator environment
 
+Complete the [local ROM setup](../README.md#quick-start) before installing
+the SDK. Use the same approved host for [journaled CLI retries](../README.md#recover-an-unsigned-handoff).
+The journal records observations from the selected node. The native IPI
+signer remains responsible for signing and submission.
+
 ```sh
 npm ci --ignore-scripts
 npm test

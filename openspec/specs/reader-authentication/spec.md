@@ -3,7 +3,12 @@
 ## Purpose
 Define how a reader authenticates a fresh chip response against an operator-approved IPI deployment and current issuance state.
 
-Evidence: `sdk/client.ts`, `sdk/core.ts`, `tests/client.test.ts`, `tests/core.test.ts`, `SECURITY.md`.
+The [client](../../../sdk/client.ts) gathers REST evidence and verifies the
+[challenge](../../../sdk/core.ts). The [adapter](../../../sdk/reader.ts) submits
+deployment and identity comparisons to [ROM](../../../rom/reader.rs).
+[Client tests](../../../tests/client.test.ts) cover changed and burned items.
+[Core tests](../../../tests/core.test.ts) cover one-attempt challenges and expiry.
+See [reader trust boundaries](../../../SECURITY.md#reader-and-content-protections).
 
 ## Requirements
 
@@ -61,3 +66,10 @@ REST access SHALL use HTTPS except on loopback, reject embedded credentials, que
 #### Scenario: A REST response is rejected before reading
 - **WHEN** HTTP status or advertised length causes the request to fail
 - **THEN** the client MUST cancel any unread response body
+
+### Requirement: Local ROM reader policy
+The reader in `sdk/client.ts` SHALL apply local ROM actions to pinned deployment evidence and token identity before accepting authentication, including a fresh observation after the proof. See `rom/` and `tests/client.test.ts`.
+
+#### Scenario: Changed identity
+- **WHEN** a reader gets a valid proof but observes a different binding, issuer, initial owner or chip key on the next query
+- **THEN** authentication fails even when the proof alone would pass.

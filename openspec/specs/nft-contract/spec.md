@@ -3,7 +3,11 @@
 ## Purpose
 Define the existing on-chain issuance and ownership guarantees of an IPI NFT collection.
 
-Evidence: `contracts/ipi-nft/src/{contract,msg,state}.rs`, `contracts/ipi-nft/tests/contract.rs`, `schema/ipi-nft.json`.
+The [contract](../../../contracts/ipi-nft/src/contract.rs) applies the
+[message definitions](../../../contracts/ipi-nft/src/msg.rs) to [collection state](../../../contracts/ipi-nft/src/state.rs).
+Use the [ABI](../../../schema/ipi-nft.json), [native tests](../../../contracts/ipi-nft/tests/contract.rs)
+and [optimized Wasm tests](../../../tools/wasm-tests/tests/wasm.rs) to check on-chain behavior.
+Local CLI handoffs and reader observations do not update this state.
 
 ## Requirements
 

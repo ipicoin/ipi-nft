@@ -8,9 +8,10 @@ standalone Go module keeps the upstream import path for those files.
 The dependency list is reduced to the packages in this directory.
 
 NFT-specific code lives in [the proof command](cmd/ntag-proof/main.go)
-and [the reader](device/nxpclient/nft.go). Neither build requires a
-Tokenomy checkout. The integration suite checks the imported files against
-the original Git objects. Keep the approved source hashes, build script
+and [the reader](device/nxpclient/nft.go). Both build from local sources.
+`build.py --check` compares the imported files with the pinned manifest.
+The full integration workspace suite additionally checks the original
+Tokenomy Git objects. Keep the approved source hashes, build script
 and NFT Pokédex lock in sync when importing another reviewed revision.
 
 ## Build and test
@@ -32,6 +33,15 @@ them in a private directory. The [build tests](test_build.py) cover
 missing, altered and linked inputs. The [proof tests](cmd/ntag-proof/main_test.go)
 exercise the shared NFT v2 vectors and the six archived Tokenomy run-08
 signatures from two software accounts.
+
+For an offline check of the SDK, Wallet and NFT Pokédex, follow the
+[ROM setup](../../README.md#quick-start) and run `npm run verify:rom` in
+the sibling integration repository. This suite simulates the chip and REST
+node. The [reader](../../sdk/client.ts) checks the deployment before the
+exchange and [ROM](../../rom/reader.rs) compares immutable identity on
+the second read. A changed owner can be returned after a transfer. A burn
+or changed binding fails authentication. Use the Go tests above to check
+the native proof frame independently.
 
 ## NFC and PC/SC
 

@@ -7,11 +7,27 @@ import { join, resolve } from "node:path";
 import { createServer } from "node:http";
 import { promisify } from "node:util";
 import { bech32 } from "@scure/base";
+import { p256 } from "@noble/curves/nist.js";
+import { Rom } from "@ipi/rom";
 import { actionMessage, CONTRACT_NAME, CONTRACT_VERSION, hashHex, MAX_ACTION_CALLBACK_BYTES, mintMessage, ownershipMessage, PROTOCOL } from "../sdk/core.js";
 import { bytes, png, vector as v } from "./helpers.js";
 const cli = resolve("dist/sdk/cli.js");
 const receiver = bech32.encode("ipi", bech32.toWords(new Uint8Array(32).fill(42)));
 const run = (...args: string[]) => execFileSync(process.execPath, [cli, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+
+test("a missing ROM host blocks unsigned commands before any output, even without a journal", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ipi-nft-host-"));
+  try {
+    const out = join(dir, "collection.json");
+    const result = spawnSync(process.execPath, [cli, "collection-message", "--name", "Item", "--symbol", "NFT",
+      "--issuer", v.issuer, "--chain-id", v.binding.chainId, "--out", out], {
+      env: { ...process.env, IPI_ROM_BIN: join(dir, "missing-host") }, encoding: "utf8",
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /missing-host/);
+    assert.equal(existsSync(out), false);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
 
 test("transaction verification requires the correct chain/hash, committed height and successful execution", async () => {
   const hash = "AA".repeat(32);
@@ -24,7 +40,9 @@ test("transaction verification requires the correct chain/hash, committed height
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   const location = server.address();
   assert.ok(location && typeof location !== "string");
-  const args = [cli, "transaction", "--rest", `http://127.0.0.1:${location.port}`, "--chain-id", v.binding.chainId, "--tx-hash", hash];
+  const directory = mkdtempSync(join(tmpdir(), "ipi-nft-rom-"));
+  const database = join(directory, "nft.sqlite");
+  const args = [cli, "transaction", "--rom-db", database, "--rest", `http://127.0.0.1:${location.port}`, "--chain-id", v.binding.chainId, "--tx-hash", hash];
   try {
     const result = await promisify(execFile)(process.execPath, args);
     assert.equal(JSON.parse(result.stdout).height, "9007199254740993");
@@ -33,9 +51,19 @@ test("transaction verification requires the correct chain/hash, committed height
       response = { ...good, ...patch };
       await assert.rejects(promisify(execFile)(process.execPath, args));
     }
-    response = good; network = "wrong-chain";
+    response = { ...good, height: "9007199254740994" };
+    await assert.rejects(promisify(execFile)(process.execPath, args), /ROM/);
+    response = good;
+    await promisify(execFile)(process.execPath, args);
+    assert.deepEqual(new Rom(database, "nft-observations").list().map(item => item.value), [
+      { chain: network, hash, height: good.height },
+    ]);
+    network = "wrong-chain";
     await assert.rejects(promisify(execFile)(process.execPath, args), /chain ID mismatch/);
-  } finally { await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+    await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
 });
 
 test("CLI creates metadata, verifies bytes, constructs proof-bound mint JSON and never overwrites files", () => {
@@ -195,4 +223,31 @@ test("action CLI can prepare the largest supported callback and rejects the next
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("ROM binds one unsigned output per request across CLI restarts", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ipi-nft-handoff-"));
+  try {
+    const db = join(dir, "journal.sqlite"), binding = join(dir, "binding.json"), request = join(dir, "request.json");
+    writeFileSync(binding, JSON.stringify(v.binding));
+    run("mint-request", "--binding", binding, "--issuer", v.issuer, "--owner", v.owner, "--out", request, "--rom-db", db);
+    const args = ["mint-message", "--request", request, "--rom-db", db];
+    const good = [...args, "--public-key", v.publicKey, "--signature", v.signatureDer];
+    run(...good, "--out", join(dir, "mint.json"));
+    run(...good, "--out", join(dir, "second.json"));
+    const bytesOut = readFileSync(join(dir, "mint.json"));
+    assert.deepEqual(readFileSync(join(dir, "second.json")), bytesOut);
+    const held = new Rom(db, "nft-handoffs").read(v.messageSha256);
+    assert.equal(held?.revision, 2);
+    assert.deepEqual(held?.value, { request: v.messageSha256, output: hashHex(bytesOut) });
+
+    const rejected = join(dir, "rejected.json");
+    const other = new Uint8Array(32).fill(8);
+    const publicKey = Buffer.from(p256.getPublicKey(other)).toString("hex");
+    const signature = Buffer.from(p256.sign(bytes(v.messageHex), other)).toString("hex");
+    assert.throws(() => run(...args, "--public-key", publicKey, "--signature", signature,
+      "--format", "compact", "--out", rejected), /ROM/);
+    assert.equal(existsSync(rejected), false);
+    assert.deepEqual(new Rom(db, "nft-handoffs").read(v.messageSha256), held);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

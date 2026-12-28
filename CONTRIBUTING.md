@@ -4,7 +4,10 @@ Read [AGENTS.md](AGENTS.md) and [the OpenSpec guide](openspec/README.md) first. 
 
 ## Set up
 
-Use Node.js 24 and npm. Contract builds/checks use Docker with Linux `amd64` support and the pinned toolchain; a host Rust installation is optional.
+Use Node.js 24 and npm. Follow the [ROM setup](README.md#quick-start) first.
+A local host build uses Rust 1.99 and a C compiler. An approved build kit
+can supply the executable and Node client on a clean runner.
+Contract checks use Docker with Linux `amd64` support and the pinned toolchain.
 
 ```sh
 npm ci --ignore-scripts
@@ -29,4 +32,4 @@ Before finalizing, run strict OpenSpec checks and the affected software checks, 
 
 Follow [SECURITY.md](SECURITY.md) for trust boundaries and vulnerability reporting, and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for operator procedures. Keep secrets, generated release artifacts and local provisioning data outside Git.
 
-The qualified applet, hardware provisioning and Pokédex NFT Station are future integrations. Test results must identify whether they came from software fixtures, a trusted-node check or actual hardware. Contributions use the project's [GNU AGPL v3 license](LICENSE) (`AGPL-3.0-only`). Preserve the [previous MIT notice](docs/history/MIT-LICENSE.txt), [upstream attribution](UPSTREAM.md) and third-party license notices.
+NFT Pokédex is developed separately. Hardware provisioning and applet qualification require real-device evidence. Test results must identify whether they came from software fixtures, a trusted-node check or actual hardware. Contributions use the project's [GNU AGPL v3 license](LICENSE) (`AGPL-3.0-only`). Preserve the [previous MIT notice](docs/history/MIT-LICENSE.txt), [upstream attribution](UPSTREAM.md) and third-party license notices.

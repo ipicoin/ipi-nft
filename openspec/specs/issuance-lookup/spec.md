@@ -3,6 +3,12 @@
 ## Purpose
 Allow readers of a future deployment to distinguish absent, active and burned NFT identities through typed responses.
 
+The [preview implementation](../../../contracts/ipi-nft/src/lookup.rs) and
+[native tests](../../../contracts/ipi-nft/tests/lookup.rs) run under `lookup-preview`.
+The [VM check](../../../tools/wasm-tests/tests/wasm.rs) exercises the
+[separate preview artifact](../../../previews/issuance-lookup/README.md).
+The [released reader](../../../sdk/client.ts) still uses the approved v2 deployment and `issuance`.
+
 ## Requirements
 
 ### Requirement: Lookups return typed issuance status

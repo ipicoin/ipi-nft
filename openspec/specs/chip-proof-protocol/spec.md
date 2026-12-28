@@ -3,7 +3,13 @@
 ## Purpose
 Define byte-compatible `ipi-nft-chip-v2` P256 proofs across the contract, SDK and future qualified applet.
 
-Evidence: `docs/CHIP-PROTOCOL.md`, `contracts/ipi-nft/src/proof.rs`, `sdk/core.ts`, `protocol/vectors.json`, `tests/core.test.ts`, `contracts/ipi-nft/tests/protocol.rs`, `tools/wasm-tests/tests/wasm.rs`.
+The [protocol](../../../docs/CHIP-PROTOCOL.md) defines the bytes used by
+[Rust](../../../contracts/ipi-nft/src/proof.rs) and [TypeScript](../../../sdk/core.ts).
+The [shared vector](../../../protocol/vectors.json) connects the
+[SDK](../../../tests/core.test.ts), [native contract](../../../contracts/ipi-nft/tests/protocol.rs),
+[NTAG verifier](../../../native/ntag/cmd/ntag-proof/main_test.go) and [VM](../../../tools/wasm-tests/tests/wasm.rs) tests.
+The [ROM planner](../../../rom/cli.rs) checks request commitments and input format.
+The SDK verifies the signature.
 
 ## Requirements
 

@@ -48,6 +48,19 @@ The [ABI](schema/ipi-digital.json) is authoritative. Each line in this example i
 
 ## Reproduce the build
 
+To exercise an existing `digital/artifacts/ipi_digital.wasm` without rebuilding,
+run `bash scripts/test-wasm.sh digital` from the repository root with Docker.
+This explicitly selects the [VM test](../tools/wasm-tests/tests/digital.rs)
+that the default physical collection suite skips. It checks the payout message
+and ownership indexes. Confirming an actual bank settlement requires separate
+chain evidence.
+
+The sibling integration repository's `npm run verify:rom` checks Wallet's Vault
+purchase plan against a simulated listing, including exact aipi values above
+`2^53`, a replaced offer and the expiry block. These decisions run in Wallet
+before signing. The Digital contract independently checks the submitted
+listing ID and attached funds.
+
 Run `bash digital/check.sh` from the repository root with Docker for linux/amd64. It formats in check mode, lints, tests, generates the ABI, builds locked Rust sources, optimizes with the pinned image and executes the optimized output in cosmwasm-vm. Compare `digital/artifacts/checksums.txt` and `bash digital/source-hash.sh` to the release record. The latter hashes a sorted list of contract source, Cargo files, Dockerfile and build script checksums. The standalone workspace keeps the physical v2 release inputs independent.
 
 CW721 0.20 depends on the legacy 0.16 package for the two-field ContractInfoResponse of its migration helper. The local [compatibility type](legacy-info/src/lib.rs) supplies only those fields. This avoids duplicate CosmWasm 1.x and 2.x Wasm exports. IPI Digital has no migration hook.

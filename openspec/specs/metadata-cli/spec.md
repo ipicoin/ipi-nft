@@ -3,7 +3,12 @@
 ## Purpose
 Define deterministic content preparation and local transaction-message tooling without custody of account or chip private keys.
 
-Evidence: `sdk/core.ts`, `sdk/cli.ts`, `tests/core.test.ts`, `tests/cli.test.ts`, `docs/DEPLOYMENT.md`.
+The [CLI](../../../sdk/cli.ts) calls the [ROM planner](../../../rom/cli.rs) and
+[SDK codecs](../../../sdk/core.ts). The [journal adapter](../../../sdk/journal.ts)
+uses [handoff and observation records](../../../rom/mod.rs) when a database is selected.
+[Core tests](../../../tests/core.test.ts) check exact bytes. [CLI tests](../../../tests/cli.test.ts)
+cover a missing host, restart, conflicting outputs and transaction heights.
+See the [operator guide](../../../docs/DEPLOYMENT.md) for issuance steps.
 
 ## Requirements
 
@@ -105,3 +110,27 @@ The collection CLI SHALL require a chain ID. Before constructing a mint request,
 #### Scenario: A wallet transfers to another account
 - **WHEN** the current owner and chip authorize a transfer to a different IPI account
 - **THEN** the unsigned message preserves the signed recipient, sequence and expiry
+
+### Requirement: Recover an exact unsigned handoff
+
+The CLI SHALL record the proof request digest and bind at most one unsigned output digest to that request within a selected journal. Recovery SHALL still verify the input and proof. Evidence lives in `sdk/cli.ts`, `rom/mod.rs` and `tests/cli.test.ts`.
+
+#### Scenario: An operator repeats a handoff after restart
+- **WHEN** the same valid request and proof target a different unused output file
+- **THEN** the CLI writes identical unsigned content
+- **AND** a conflicting unsigned result for the same request fails before output
+
+### Requirement: Detect conflicting transaction observations
+
+After the existing node checks, the CLI SHALL accept one successful transaction height per chain and hash in a selected journal. Repeated verification SHALL query the node again.
+
+#### Scenario: A trusted node reports another height
+- **WHEN** the node now places the same transaction on the same chain at a different height
+- **THEN** the CLI refuses confirmation and retains the original height
+
+### Requirement: ROM command planning
+The CLI in `sdk/cli.ts` SHALL obtain an unsigned command plan from local ROM even without a journal and require a successful matching transaction before recording a height. See `rom/` and `tests/cli.test.ts`.
+
+#### Scenario: Invalid invocation
+- **WHEN** the caller supplies an unknown operation or an unsupported option
+- **THEN** processing stops before any file output or node request.

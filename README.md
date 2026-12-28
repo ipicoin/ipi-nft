@@ -34,16 +34,30 @@ Hardware qualification and an independent security audit remain open.
 | Choose a starting point | What you need |
 | --- | --- |
 | [Trade IPI Digital](digital/README.md) | A funded R1 account and a CosmWasm signer. Digital tokens have a separate contract and no chip proof. |
-| [Prepare an item](#prepare-an-item) | An image and Node.js 24. Metadata preparation works offline. |
+| [Prepare an item](#prepare-an-item) | An image and the [local CLI with ROM](#quick-start). Metadata preparation works offline. |
 | [Integrate a reader](#integrate-a-reader) | A trusted deployment record, a REST node and a chip adapter. |
 | [Issue a collection](docs/DEPLOYMENT.md) | A verified release, a native IPI account and an approved provisioning process. |
 | [Transfer, send or burn](docs/OWNER-CHIP-ACTIONS.md) | The current owner’s account and a fresh action proof from the bound chip. |
 
 ## Quick start
 
-Run from the repository root with Node.js 24 and npm. `npm test` builds the
-SDK and CLI before running the TypeScript tests. For the CLI alone, run
-`npm run build` after installing dependencies. Neither path requires a reader or Docker.
+Use **Node.js 24** on Linux. The SDK and CLI load `@ipi/rom` from
+`../ipi-ecosystem-integration/rom/node`. Provide this client and its matching
+`rom/target/release/ipi-rom` executable before installing dependencies.
+
+For a source build, follow the sibling `ipi-ecosystem-integration/rom/README.md`
+to arrange ROM, ROM-extras and all eight product checkouts. With Rust 1.99
+and a C compiler, run `(cd ../ipi-ecosystem-integration && npm run build:rom)`
+from this repository. Rebuild after changing [NFT rules](rom/) or the
+[embedded NTAG profile](protocol/ntag-x-dna-v2.json).
+
+On an isolated runner, a verified build kit can supply the client and executable.
+The [CI workflow](.github/workflows/ci.yml) accepts a prepared sibling or
+`IPI_ROM_KIT_URL` and `IPI_ROM_KIT_SHA256` for the approved HTTPS archive.
+Use a credential-free URL and inputs cleared for pull request jobs.
+
+Then run the following in `ipi-nft`. The tests build the SDK and CLI first.
+For the CLI alone, replace `npm run check` and `npm test` with `npm run build`.
 
 ```sh
 npm ci --ignore-scripts
@@ -52,13 +66,44 @@ npm test
 npm run nft -- help
 ```
 
+The [CLI tests](tests/cli.test.ts) exercise host loss, invalid proofs and
+conflicting retries. For cross-product checks, install the four TypeScript
+projects as described in the integration repository and run
+`(cd ../ipi-ecosystem-integration && npm run verify:rom)`. Its NFT tests compare
+the SDK, NFT Pokédex and Wallet with a simulated chip and REST node. They
+require neither a physical reader nor a Tokenomy checkout.
+
+## Recover an unsigned handoff
+
+The [ROM command planner](rom/cli.rs) selects supported options, prepares metadata
+and collection fields and checks proof handoffs before writing files. The SDK and
+Pokédex share [reader decisions](rom/reader.rs) for deployment pins, NTAG manifests,
+the immutable identity across chip exchanges and transaction results. A fresh
+ownership query can return a new owner after a transfer. File handling, REST,
+proof encoding and signature verification stay in the local adapters.
+
+ROM decisions run in memory by default. To detect conflicting retries across
+runs, create a private directory and pass `--rom-db data/issuance.sqlite` to
+`mint-request`, `mint-message`, `action-request`, `action-message` and
+`transaction`. Use a separate output path. Keep the same database for the
+whole operation. The SQLite files are unencrypted.
+
+The [journal](sdk/journal.ts) stores request and unsigned output digests in
+`nft-handoffs` and one confirmed height per chain and transaction hash in
+`nft-observations`. It excludes private keys and proof bytes.
+If file output fails after commit, repeat
+the identical command with a fresh output path and the original proof. A different
+unsigned result for that request fails. Verify the journal and node before retrying
+a conflict. Each transaction check still contacts the selected REST node. An
+observation grants no ownership or signing rights.
+
 ## Prepare an item
 
 Try the metadata command with the included icon. It accepts a PNG, JPEG or WebP
 of up to 1 MiB. Choose a new output directory for each run.
 
 ```sh
-mkdir -p data
+mkdir -p -m 700 data
 npm run nft -- metadata \
   --image docs/assets/secure-element.png \
   --name "IPI Object #1" \
@@ -169,7 +214,8 @@ Read [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the
 a public test key. Keep it out of production.
 
 Contract builds need Docker with `linux/amd64` support or emulation. The
-[toolchain lock](toolchain.lock.json) pins Rust 1.86.0 and the optimizer.
+[toolchain lock](toolchain.lock.json) pins Rust 1.86.0 and the optimizer
+for Wasm. The local ROM host has its own toolchain as described in [Quick start](#quick-start).
 The first build downloads dependencies.
 
 ```sh

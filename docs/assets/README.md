@@ -12,6 +12,12 @@ page. The chip and guardian illustrate hardware requirements and security limits
 
 Reference these assets with relative paths. Keep source PNGs at their original quality and use display widths in the README to size them.
 
+After changing the sample icon, run the [metadata walkthrough](../../README.md#prepare-an-item)
+with a fresh output directory and the [local ROM host](../../README.md#quick-start).
+Compare `sha256sum docs/assets/secure-element.png` from the repository root
+with `imageSha256` in the generated `manifest.json`. The CLI accepts at
+most 1 MiB and leaves the sample unpublished.
+
 The SVG embeds the original `secure-element.png` bytes so the same icon displays
 when the SVG stands alone. Refresh the embedded image when the icon changes,
 export the PNG again and inspect it at desktop and narrow widths. A change to

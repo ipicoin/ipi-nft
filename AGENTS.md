@@ -18,8 +18,8 @@ The user's requested scope controls whether work is planning-only or includes im
 | Issuance, transfers, burning, queries | `contracts/ipi-nft/`, `schema/`, contract integration tests | [nft-contract](openspec/specs/nft-contract/spec.md) |
 | Digital ownership and sales | `digital/`, `tools/wasm-tests/tests/digital.rs` | [digital-collection](openspec/specs/digital-collection/spec.md) |
 | Encoding and cryptography | `sdk/core.ts`, `contracts/ipi-nft/src/proof.rs`, `protocol/vectors.json` | [chip-proof-protocol](openspec/specs/chip-proof-protocol/spec.md) |
-| Trusted-node reader | `sdk/client.ts`, `tests/client.test.ts` | [reader-authentication](openspec/specs/reader-authentication/spec.md) |
-| Metadata and unsigned messages | `sdk/cli.ts`, `sdk/core.ts`, `tests/cli.test.ts` | [metadata-cli](openspec/specs/metadata-cli/spec.md) |
+| Trusted-node reader | `sdk/client.ts`, `sdk/reader.ts`, `rom/reader.rs`, `tests/client.test.ts` | [reader-authentication](openspec/specs/reader-authentication/spec.md) |
+| Metadata and unsigned messages | `sdk/cli.ts`, `sdk/core.ts`, `sdk/journal.ts`, `rom/cli.rs`, `rom/mod.rs`, `tests/cli.test.ts` | [metadata-cli](openspec/specs/metadata-cli/spec.md) |
 | ABI, builds, release provenance | `scripts/`, `tools/wasm-tests/`, `deployments/`, CI | [build-release](openspec/specs/build-release/spec.md) |
 | Typed lookup preview | `previews/issuance-lookup/`, preview VM test | [issuance-lookup](openspec/specs/issuance-lookup/spec.md) |
 | Future hardware and limits | `docs/CHIP-PROTOCOL.md`, `SECURITY.md` | [hardware-boundary](openspec/specs/hardware-boundary/spec.md) |
@@ -47,12 +47,13 @@ The user's requested scope controls whether work is planning-only or includes im
 
 ## Verification
 
-Use Node.js 24 and `npm ci --ignore-scripts`. OpenSpec 2.3.0 is locked as a development dependency; npm scripts use that local CLI. Docker supplies the pinned Rust/build toolchain and requires `linux/amd64` support. See `toolchain.lock.json` for exact pins.
+Follow [Quick start](README.md#quick-start) to provide the local ROM client and executable. Use Node.js 24 and `npm ci --ignore-scripts`. OpenSpec 2.3.0 is locked as a development dependency. Docker supplies the pinned contract toolchain and requires `linux/amd64` support. See `toolchain.lock.json` for exact contract pins.
 
 | Change | Relevant checks |
 | --- | --- |
 | Specs, instructions, contributor docs | `npm run check:specs`; check local links and inspect affected documentation |
 | SDK/CLI | `npm run check` and `npm test` |
+| ROM rules or embedded NTAG profile | Rebuild the host and run `npm run verify:rom` in the sibling integration repository, plus the SDK/CLI checks here |
 | Contract | `npm run test:contract` |
 | IPI Digital | `bash digital/check.sh` |
 | Contract ABI | `npm run schema`; inspect and commit generated `schema/` changes |

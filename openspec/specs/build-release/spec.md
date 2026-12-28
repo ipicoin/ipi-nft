@@ -3,7 +3,13 @@
 ## Purpose
 Make contract ABI, release artifacts and deployment identity reproducible and reviewable using the repository's pinned build process.
 
-Evidence: `toolchain.lock.json`, `scripts/`, `.github/workflows/ci.yml`, `tools/wasm-tests/tests/wasm.rs`, `schema/`, `deployments/`, `docs/DEPLOYMENT.md`.
+The [ROM setup](../../../README.md#quick-start) supplies the local SDK dependencies in
+[CI](../../../.github/workflows/ci.yml). The [contract toolchain](../../../toolchain.lock.json)
+and [build script](../../../scripts/build-contract.sh) produce the separate v2 Wasm.
+The [VM tests](../../../tools/wasm-tests/tests/wasm.rs) execute it. The [release test](../../../tests/integration/pokedex-deployment.test.ts)
+checks its checksum and deployment export against a simulated node.
+See the [ABI](../../../schema/), [recorded deployments](../../../deployments/) and
+[release procedure](../../../docs/DEPLOYMENT.md) for reproduction.
 
 ## Requirements
 

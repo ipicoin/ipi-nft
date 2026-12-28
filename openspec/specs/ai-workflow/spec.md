@@ -3,7 +3,10 @@
 ## Purpose
 Give contributors and coding agents a shared, versioned description of the system and a repeatable path from requested changes to verified implementation.
 
-Evidence: `AGENTS.md`, `CONTRIBUTING.md`, `openspec/README.md`, `openspec/config.yaml`, `.agents/skills/openspec-*/SKILL.md`, `.github/workflows/ci.yml`.
+The [agent guide](../../../AGENTS.md) and [contributor setup](../../../CONTRIBUTING.md) lead to the
+[workflow](../../README.md), [configuration](../../config.yaml) and [shared skills](../../../.agents/skills/).
+The [CI job](../../../.github/workflows/ci.yml) supplies the ROM dependencies before running
+the locked [validation commands](../../../package.json).
 
 ## Requirements
 

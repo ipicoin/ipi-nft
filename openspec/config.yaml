@@ -1,17 +1,21 @@
 schema: spec-driven
 
 context: |
-  Write artifacts in English; keep OpenSpec headings and SHALL/MUST keywords in English.
-  IPI NFT is a GNU AGPL v3-licensed (AGPL-3.0-only) CosmWasm CW721 contract with a TypeScript SDK and CLI.
+  Write artifacts in English. Keep OpenSpec headings and SHALL/MUST keywords in English.
+  IPI NFT (AGPL-3.0-only) ships the physical CW721 contract, TypeScript SDK and unsigned CLI.
+  IPI Digital and the typed lookup preview have separate Wasm artifacts and tests.
   Read AGENTS.md and openspec/README.md for the source map and change workflow.
-  Implement ipi-nft-chip-v2 with P256; retain v1 records as historical evidence.
-  NFT ownership is authoritative; transfer/send/burn require current owner plus a distinct chip action proof.
-  The contract/SDK/CLI exist and a testnet deployment is recorded. No qualified NFT
-  applet, card transport, provisioning implementation or Pokédex NFT Station is bundled.
+  Use ipi-nft-chip-v2 with P-256 for physical items. Retain v1 records as historical evidence.
+  Physical transfer, send and burn require the current owner and a distinct chip action proof.
+  Finance deployment records are dated evidence. Verify current state separately.
+  The station, hardware provisioning and real-device qualification are separate work.
   The optional NTAG module provides evaluation code and local signature verification.
-  The CLI prepares unsigned messages; native IPI tooling signs and broadcasts.
+  The SDK and CLI use @ipi/rom from the sibling ipi-ecosystem-integration project.
+  The host compiles rom/cli.rs and rom/reader.rs for local decisions and rom/mod.rs
+  for optional handoff and transaction records. The SDK owns proof bytes and REST.
+  Native IPI tooling signs and broadcasts. Wallet and NFT Pokédex own their UIs.
   SECURITY.md and docs/CHIP-PROTOCOL.md define trust boundaries and hardware requirements.
-  Runtime versions and build pins live in package.json and toolchain.lock.json.
+  See README.md for ROM setup, package.json for Node and toolchain.lock.json for contract pins.
 
 rules:
   proposal:
@@ -27,6 +31,7 @@ rules:
   tasks:
     - Use checkboxes and include implementation, applicable tests, documentation and strict OpenSpec validation.
     - Include schema regeneration for ABI changes and shared-vector checks for protocol changes.
+    - For ROM rules or embedded NTAG profile changes, rebuild the shared host and check the SDK and cross-product suites.
 
 operations:
   apply:

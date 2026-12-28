@@ -1,3 +1,4 @@
+import { reader } from "./reader.js";
 import {
   address, base64Bytes, bindingHash, ChipChallenge, compressedPublicKey, CONTRACT_NAME,
   CONTRACT_VERSION, hashHex, hexBytes, PROTOCOL, record, text, tokenId, validateBinding, type Binding,
@@ -78,19 +79,22 @@ export class IpiNftClient {
       this.#get(`/cosmwasm/wasm/v1/code/${d.codeId}`, MAX_CODE_RESPONSE),
       this.query({ protocol: {} }),
     ]);
-    if (record(node.default_node_info).network !== d.chainId) throw new Error("Node chain ID mismatch");
     const info = record(contract.contract_info);
-    if (contract.address !== d.collection || codeId(info.code_id) !== d.codeId) throw new Error("Collection/code ID mismatch");
-    if (info.admin !== "" && info.admin !== null) throw new Error("Collection must have no upgrade administrator");
+    reader("deployment", {
+      chain: d.chainId, collection: d.collection, code: d.codeId, contract: CONTRACT_NAME,
+      version: CONTRACT_VERSION, protocol: PROTOCOL,
+      network: record(node.default_node_info).network ?? null, address: contract.address ?? null, code_id: codeId(info.code_id),
+      admin: Object.hasOwn(info, "admin") ? info.admin : "missing", name: protocol.contract ?? null,
+      release: protocol.version ?? null, chain_id: protocol.chain_id ?? null, proof: protocol.proof_protocol ?? null,
+    });
     const codeInfo = record(code.code_info);
     const rawHash = codeInfo.data_hash;
     const codeHash = typeof rawHash === "string" && /^[a-f0-9]{64}$/i.test(rawHash)
       ? rawHash.toLowerCase() : Buffer.from(base64Bytes(rawHash, 32, "code checksum")).toString("hex");
-    if (codeId(codeInfo.code_id) !== d.codeId || codeHash !== d.wasmSha256) throw new Error("Wasm checksum mismatch");
     if (typeof code.data !== "string") throw new Error("Missing Wasm bytecode");
     const wasm = Buffer.from(code.data, "base64");
-    if (wasm.toString("base64") !== code.data || hashHex(wasm) !== d.wasmSha256) throw new Error("Downloaded Wasm checksum mismatch");
-    if (protocol.contract !== CONTRACT_NAME || protocol.version !== CONTRACT_VERSION || protocol.chain_id !== d.chainId || protocol.proof_protocol !== PROTOCOL) throw new Error("Unsupported NFT contract/protocol");
+    reader("code", { code: d.codeId, code_id: codeId(codeInfo.code_id), wasm: d.wasmSha256,
+      checksum: codeHash, digest: wasm.toString("base64") === code.data ? hashHex(wasm) : null });
   }
   async getToken(id: string): Promise<Token> {
     tokenId(id);
@@ -108,7 +112,11 @@ export class IpiNftClient {
   }
   async authenticateChip(id: string, exchange: (request: { nonce: Uint8Array; bindingHash: Uint8Array; message: Uint8Array; signal: AbortSignal }) => Promise<Uint8Array>, ttlMs = 30_000): Promise<Token> {
     const token = await this.getToken(id);
-    if (token.burned) throw new Error("NFT was burned");
+    // Current owner and sequence may change during an authentication-only exchange.
+    const identity = (item: Token) => JSON.stringify([item.issuer, item.initialOwner,
+      Buffer.from(item.publicKey).toString("hex"), Buffer.from(bindingHash(item)).toString("hex")]);
+    const prior = identity(token);
+    reader("exchange", { burned: token.burned, identity: prior, prior: null });
     const challenge = new ChipChallenge(token, token.publicKey, ttlMs);
     const controller = new AbortController();
     let onTimeout = () => {};
@@ -130,11 +138,7 @@ export class IpiNftClient {
     if (!challenge.verify(signature)) throw new Error("Chip authentication failed or challenge expired");
     // A burn or deployment change during reader interaction must fail closed.
     const current = await this.getToken(id);
-    if (current.burned || current.issuer !== token.issuer || current.initialOwner !== token.initialOwner ||
-        !Buffer.from(current.publicKey).equals(Buffer.from(token.publicKey)) ||
-        !Buffer.from(bindingHash(current)).equals(Buffer.from(bindingHash(token)))) {
-      throw new Error("NFT changed during authentication");
-    }
+    reader("exchange", { burned: current.burned, identity: identity(current), prior });
     return current;
   }
 }
