@@ -13,7 +13,7 @@ context: |
   The SDK and CLI use @ipi/rom from the sibling ipi-ecosystem-integration project.
   The host compiles rom/cli.rs and rom/reader.rs for local decisions and rom/mod.rs
   for optional handoff and transaction records. The SDK owns proof bytes and REST.
-  Native IPI tooling signs and broadcasts. Wallet and NFT Pokédex own their UIs.
+  Native IPI tooling signs and broadcasts. Wallet, NFT Pokédex and NFT Studio own their UIs.
   SECURITY.md and docs/CHIP-PROTOCOL.md define trust boundaries and hardware requirements.
   See README.md for ROM setup, package.json for Node and toolchain.lock.json for contract pins.
 

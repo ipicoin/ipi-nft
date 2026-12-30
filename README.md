@@ -27,8 +27,10 @@ The owner and chip must both authorize a transfer, a send to a contract or a bur
 This repository ships the [CosmWasm contract](contracts/ipi-nft/), [TypeScript SDK](sdk/)
 and a [CLI](sdk/cli.ts) that prepares unsigned messages. The optional
 [NTAG X DNA module](native/ntag/README.md) includes the original Tokenomy
-signer for authenticated reader evaluation and the verifier used by NFT
-Pokédex. The station, provisioning software and account signer are separate.
+signer for authenticated reader evaluation and the verifier used by both NFT
+applications. `ipi-nft-pokedex` prepares the chip without content.
+`ipi-nft-studio` writes and verifies the NFT and exports an unsigned mint.
+The collection issuer signs and submits the transaction.
 Hardware qualification and an independent security audit remain open.
 
 | Choose a starting point | What you need |
@@ -67,17 +69,18 @@ npm run nft -- help
 ```
 
 The [CLI tests](tests/cli.test.ts) exercise host loss, invalid proofs and
-conflicting retries. For cross-product checks, install the four TypeScript
+conflicting retries. For cross-product checks, install the five TypeScript
 projects as described in the integration repository and run
-`(cd ../ipi-ecosystem-integration && npm run verify:rom)`. Its NFT tests compare
-the SDK, NFT Pokédex and Wallet with a simulated chip and REST node. They
-require neither a physical reader nor a Tokenomy checkout.
+`(cd ../ipi-ecosystem-integration && npm run verify:rom)`. Its NFT tests cover
+the handoff from NFT Pokédex to NFT Studio and compare the SDK, Studio and
+Wallet using a simulated chip and REST node. They require neither a physical
+reader nor a Tokenomy checkout.
 
 ## Recover an unsigned handoff
 
 The [ROM command planner](rom/cli.rs) selects supported options, prepares metadata
 and collection fields and checks proof handoffs before writing files. The SDK and
-Pokédex share [reader decisions](rom/reader.rs) for deployment pins, NTAG manifests,
+NFT Studio share [reader decisions](rom/reader.rs) for deployment pins, NTAG manifests,
 the immutable identity across chip exchanges and transaction results. A fresh
 ownership query can return a new owner after a transfer. File handling, REST,
 proof encoding and signature verification stay in the local adapters.
@@ -137,7 +140,7 @@ documents the collection verified on 23 November 2026. The
 [historical testnet release](deployments/ipi-testnet-1.release.md) uses the v1
 Java Card protocol. Always verify the target deployment before use.
 
-[Pokédex handoff](docs/DEPLOYMENT.md#hand-off-to-pokédex) uses
+[NFT Studio deployment](docs/DEPLOYMENT.md#hand-off-to-nft-studio) uses
 `pokedex-deployment` to check the chain, collection, code ID, actual Wasm,
 protocol, version, absence of an upgrade administrator and expected minter.
 `verify-deployment` rechecks versioned profiles and the pinned minter. Keep
@@ -153,8 +156,10 @@ code IDs as decimal strings and distribute the verified record through a trusted
 
 ```mermaid
 flowchart LR
-    A[Physical item / secure chip] -->|Public key + signed mint proof| B[Provisioning station]
-    B -->|Authorized mint transaction| C[CW721 collection on IPI]
+    F[NFT Pokédex] -->|Prepare chip| A[Physical item / secure chip]
+    A -->|Public key + signed mint proof| B[NFT Studio]
+    B -->|Unsigned mint| I[Issuer]
+    I -->|Authorized mint transaction| C[CW721 collection on IPI]
     D[Reader] -->|Fresh random challenge| A
     A -->|Signature| D
     C -->|Public key, binding, status and owner| D
@@ -230,7 +235,7 @@ Wasm in [CosmWasm VM](tools/wasm-tests/) through mint, verification, transfer,
 burn and rejected reissue. After success, `artifacts/` contains `ipi_nft.wasm`,
 `checksums.txt` and `release.json`. Verify the manifest’s source hashes, Git
 revision and clean working tree before distribution. The release test compares
-the artifact to the pinned v2 checksum and checks the Pokédex export.
+the artifact to the pinned v2 checksum and checks the `pokedex-deployment` export.
 
 Use `npm run test:preview` and `npm run schema:preview` only for the separate
 [typed issuance lookup preview](previews/issuance-lookup/README.md). Its Wasm

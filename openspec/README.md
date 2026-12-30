@@ -106,7 +106,7 @@ Use `npm test` for the SDK and CLI. With an approved v2 Wasm file on disk,
 against a simulated node. For shared reader behavior, run `npm run verify:rom`
 in the sibling integration repository. Its `tests/nft-rom.test.mjs` covers
 deployment identity, owner changes, proof exchange and host failure across
-the SDK, NFT Pokédex and Wallet. The full workspace command also checks
+the SDK, NFT Studio and Wallet. The full workspace command also checks
 upstream NTAG fixtures and requires a separate Tokenomy checkout.
 
 Protocol, ABI, contract, release and hardware work have different evidence requirements. In particular, mocked readers and public test vectors do not qualify a real chip, defeat relays or certify a production deployment.

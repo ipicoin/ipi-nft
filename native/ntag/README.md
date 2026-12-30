@@ -12,7 +12,7 @@ and [the reader](device/nxpclient/nft.go). Both build from local sources.
 `build.py --check` compares the imported files with the pinned manifest.
 The full integration workspace suite additionally checks the original
 Tokenomy Git objects. Keep the approved source hashes, build script
-and NFT Pokédex lock in sync when importing another reviewed revision.
+and lockfiles in NFT Pokédex and NFT Studio in sync when importing another reviewed revision.
 
 ## Build and test
 
@@ -34,7 +34,7 @@ missing, altered and linked inputs. The [proof tests](cmd/ntag-proof/main_test.g
 exercise the shared NFT v2 vectors and the six archived Tokenomy run-08
 signatures from two software accounts.
 
-For an offline check of the SDK, Wallet and NFT Pokédex, follow the
+For an offline check of the SDK, Wallet and both NFT applications, follow the
 [ROM setup](../../README.md#quick-start) and run `npm run verify:rom` in
 the sibling integration repository. This suite simulates the chip and REST
 node. The [reader](../../sdk/client.ts) checks the deployment before the
@@ -45,8 +45,8 @@ the native proof frame independently.
 
 ## NFC and PC/SC
 
-NFT Pokédex runs `ntag-proof` locally after an object signs an NFT v2
-message. The verifier reads a single frame on standard input, through EOF.
+NFT Pokédex and NFT Studio run `ntag-proof` locally after an object signs
+an NFT v2 message. The verifier reads a single frame on standard input, through EOF.
 
 | Field | Bytes |
 | --- | --- |
@@ -58,10 +58,11 @@ message. The verifier reads a single frame on standard input, through EOF.
 The tool passes the complete preimage to Tokenomy's `VerifySignature`,
 which hashes it once. It returns 64 canonical low-S bytes on success.
 Invalid input produces an empty result and a nonzero exit status.
-During interrupted enrollment only, length zero omits the unknown key.
-That mode normalizes candidate proof signatures without authenticating
-them. The station must recover one consistent public key from two distinct
-challenges, then confirm it against the chip before sealing.
+If NFT Pokédex loses the response during key generation, length zero omits
+the unknown key. That mode normalizes candidate proof signatures without
+authenticating them. NFT Pokédex must recover one consistent public key from
+two distinct challenges and confirm it against the chip before releasing the
+writer handoff. NFT Studio uses the existing key.
 
 ## Authenticated VCOM reader for evaluation
 
@@ -103,7 +104,7 @@ one-shot client sends its SHA-256 digest and checks the response with the
 configured key. Recheck the chain and expiry before accepting a proof.
 Never retry an uncertain operation automatically. The C worker is a
 low-level evaluation component. Keep it private to the trusted caller.
-The PC/SC station ships just the proof verifier and its NFC adapter.
+Each PC/SC application ships just the proof verifier and its NFC adapter.
 
 [Simulated worker tests](device/nxpclient/nft_test.go) cover the frame,
 cancellation, one-attempt behavior, credential expiry and invalid responses.

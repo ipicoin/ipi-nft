@@ -9,61 +9,32 @@ The immutable v2 collection was deployed on 23 November 2026 to the live `ipi-r1
 
 The existing `operator` account is the collection minter. Its balance after deployment was 0.9911 IPI. Both transactions returned execution code zero. The collection reported zero issued NFTs at handoff.
 
-## Start the station
+## Current workstation and issuer workflow
 
-On the operator workstation, run the launcher.
+1. For a blank NTAG X DNA, the factory operator runs
+   `/work/ipi/start-nft-pokedex.sh` offline and gives the customer the
+   prepared chip and its private `ipi-nft-ready/v1` handoff. Keep factory
+   credentials at the factory. An already prepared chip skips this step.
+2. An authorized operator starts `/work/ipi/start-nft-studio.sh --finance`
+   for this network. Check the displayed chain and collection against the
+   [record](ipi-r1-finance-37905100-1.json) and verify the current issuer.
+   Stop on any mismatch. The deployment-day checks below are historical.
+3. In Studio select **Write NFT** and **Open chip handoff**. Confirm that
+   the chip matches, enter the initial owner and token ID, then prepare and
+   publish the metadata. **Write NFT to card** permanently locks the record.
+   After an interruption resume the same job with the same chip and handoff.
+4. Send only the public `mint.json` and matching public `manifest.json`
+   from this Studio job to the issuer via a trusted channel. Keep the
+   handoff, keys and working directory private.
+5. The issuer checks the deployment, token, owner, chip and metadata
+   against the approved job before signing with the native account keyring.
+   Follow the [deployment and submission procedure](../docs/DEPLOYMENT.md).
+   Record the transaction hash and check inclusion and execution before
+   considering any retry.
+6. In Studio use **Verify blockchain mint** with the same chip present.
 
-```sh
-/work/ipi/start-nft-pokedex.sh
-```
+## Service configuration and verification on 23 November 2026
 
-It connects the local REST port `11317` and RPC port `26687` to Shadowblade, starts the existing Kubo user service, verifies the selected collection and opens Pokédex. SSH prompts for the encrypted key when another authenticated tunnel is needed. The station manifest is `/work/ipi/ipi-nft-pokedex/protocol/ntag-deployment.local.json`.
+The release and SDK were installed at `/opt/ipi-nft/current`. Node.js 24.22.2 is isolated under `/opt/ipi-nft/runtime`. The REST API is enabled on `ipi-validator-shadowblade2` and published on server loopback `127.0.0.1:1317`. Its systemd override is `95-nft-rest.conf`, with prior configuration backed up under `/opt/ipi-nft/backups/2026-11-23`. The secondary validator resumed synchronized operation after its restart.
 
-The desktop was opened and visually checked with the NTAG profile selected, the finance-network collection verified, and an unassigned NTAG X DNA connected through ACS ACR1281U. The operator must select the chip's application credential, choose the artwork and initial owner, publish the metadata, and use **Write NFT to card**. The station then exports `mint.json`.
-
-## Submit the first mint manually
-
-Copy the prepared job's export directory to the server. Set `JOB` to the UUID displayed by Pokédex.
-
-```sh
-scp -i /work/serwery_baremetal/shadowblade.space/.ssh/shadow -r \
-  "/work/ipi/ipi-nft-pokedex/data/nft/exports/$JOB" \
-  root@shadowblade.space:/opt/ipi-nft/current/data/
-ssh -i /work/serwery_baremetal/shadowblade.space/.ssh/shadow root@shadowblade.space
-```
-
-Use Bash on the server. Set `JOB` again to the same UUID and inspect its manifest and mint message.
-
-```bash
-bash
-source /opt/ipi-nft/current/data/operator.env
-cd "/opt/ipi-nft/current/data/$JOB"
-cat manifest.json mint.json
-node /opt/ipi-nft/current/dist/sdk/cli.js verify-deployment \
-  --deployment /opt/ipi-nft/current/data/deployment.json
-export IPI_GAS_PRICES="$("$IPI_BINARY" query feemarket base-fee \
-  --node "$IPI_RPC" -o json | jq -r '.base_fee + "aipi"')"
-"$IPI_BINARY" tx wasm execute "$IPI_NFT_COLLECTION" "$(cat mint.json)" \
-  --from "$IPI_ISSUER_KEY" --chain-id "$IPI_CHAIN_ID" --node "$IPI_RPC" \
-  --gas auto --gas-adjustment 1.5 --gas-prices "$IPI_GAS_PRICES" \
-  --broadcast-mode sync --output json --yes > mint-broadcast.json
-cat mint-broadcast.json
-```
-
-The native helper at `/opt/ipi-nft/current/bin/ipi-node` invokes the running chain binary with its existing operator keyring. Its password is supplied locally from the server's existing protected credential file.
-
-Confirm the returned transaction hash before repeating any submission.
-
-```bash
-node /opt/ipi-nft/current/dist/sdk/cli.js transaction \
-  --rest "$IPI_REST" --chain-id "$IPI_CHAIN_ID" \
-  --tx-hash "$(jq -r .txhash mint-broadcast.json)"
-```
-
-Return to Pokédex and use **Verify blockchain mint** with the same chip present.
-
-## Service configuration and verification
-
-The release and SDK are installed at `/opt/ipi-nft/current`. Node.js 24.22.2 is isolated under `/opt/ipi-nft/runtime`. The REST API is enabled on `ipi-validator-shadowblade2` and published on server loopback `127.0.0.1:1317`. Its systemd override is `95-nft-rest.conf`, with prior configuration backed up under `/opt/ipi-nft/backups/2026-11-23`. The secondary validator resumed synchronized operation after its restart.
-
-Both the server SDK and the workstation Pokédex verified chain identity, code ID, actual Wasm bytes, protocol, version, absent administrator and minter. The missing-token REST response matched the station's preparation checks. Kubo and PC/SC were available. The physical write and first mint are the operator's next actions.
+Both the server SDK and the workstation Pokédex verified chain identity, code ID, actual Wasm bytes, protocol, version, absent administrator and minter. The missing-token REST response matched the station's preparation checks. Kubo and PC/SC were available. The physical write and first mint were pending at handoff.

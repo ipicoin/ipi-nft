@@ -34,6 +34,18 @@ function fixture(wasmBytes = wasm) {
   return { state, calls, client: new IpiNftClient(configured, fetchImpl) };
 }
 
+test("CW721 query objects and encoded UTF-8 bytes agree without lossy repairs", async () => {
+  const response = { owner: v.owner, approvals: [], name: "Łódź" };
+  const encoded = Buffer.from(JSON.stringify(response)).toString("base64");
+  const query = (data: unknown) => new IpiNftClient(deployment, async () => Response.json({ data }))
+    .query({ owner_of: { token_id: v.binding.tokenId } });
+  for (const data of [response, encoded, encoded.replace(/=+$/, "")]) assert.deepEqual(await query(data), response);
+  const broken = Buffer.from('{"name":"?"}');
+  broken[broken.indexOf("?")] = 0xff;
+  await assert.rejects(query(broken.toString("base64")), /UTF-8/i);
+  await assert.rejects(query(encoded + "!"), /base64/);
+});
+
 test("deployment pins chain, exact address, uint64 code ID, checksum and immutable admin state", async () => {
   const f = fixture(); await f.client.checkDeployment();
   assert.equal((await f.client.getToken(v.binding.tokenId)).owner, v.owner);

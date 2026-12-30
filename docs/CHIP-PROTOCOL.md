@@ -78,7 +78,7 @@ There is no transition from `Bound` to another identity. There is no private-key
 
 A production `prove(nonce)` command must build the domain-separated message **inside the applet** from its stored binding and the supplied nonce. It must not expose unrestricted raw signing with the NFT key. The 81-byte message returned by `mint-request` is an interoperability/debugging artifact; the host must verify it corresponds to the applet's stored binding.
 
-Public discovery should return a protocol version, canonical public key, locked binding hash and token locator. Actual AID, CLA/INS values, APDU chaining, response format, status words and CAP version will be fixed and tested during the Pokédex/applet implementation; this release reserves no invented APDU numbers.
+Public discovery should return a protocol version, canonical public key, locked binding hash and token locator. Actual AID, CLA/INS values, APDU chaining, response format, status words and CAP version will be fixed and tested during any future Java Card integration. This release reserves no invented APDU numbers.
 
 ## GlobalPlatform provisioning
 
@@ -92,7 +92,7 @@ GlobalPlatform manages applet installation and administration. It is not itself 
 6. Removal/reinstallation behavior: replacing an applet must never recreate its old private key or make a different key authenticate as the old NFT.
 7. CAP identity/hash, reproducible build provenance and APDU fixtures for the reader adapter.
 
-Use a separate NFT profile in Pokédex; a generic wallet applet with export/reset/arbitrary-signing behavior must not silently become the NFT applet. Log public issuance data and transaction hashes, never private keys or SCP03 secrets.
+For a future Java Card integration, use a separate NFT profile. A generic wallet applet with export/reset/arbitrary-signing behavior must not silently become the NFT applet. Log public issuance data and transaction hashes, never private keys or SCP03 secrets.
 
 ## Reader verification
 

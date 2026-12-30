@@ -2,7 +2,7 @@
 
 For ordinary transfers and fixed-price purchases, use [IPI Digital](../digital/README.md). The following procedure covers the chip collection.
 
-Run commands in the repository root using **Bash**. Pokédex uses a separate P-256 v2 collection for NTAG X DNA. Choose the intended network explicitly and use a fresh deployment manifest for that network. The chip binding commits to both the chain ID and the collection address.
+Run commands in the repository root using **Bash**. NFT Studio uses a separate P-256 v2 collection for NTAG X DNA. Choose the intended network explicitly and use a fresh deployment manifest for that network. The chip binding commits to both the chain ID and the collection address.
 
 The native IPI node executable and keyring must handle signing. The prototype account adapter supports Cosmos SDK secp256k1 and secp256r1 with SIGN_MODE_DIRECT. Select the account type and address derivation configured on the target chain. The NFT chip key is a separate identity key and must never be used as the issuer's account key.
 
@@ -26,7 +26,7 @@ cat artifacts/release.json
 
 The contract uses CosmWasm 2.x, CW721 0.20 and secp256r1 (P256) verification. The build validates the module and executes it in CosmWasm VM 2.3.4. Check the target node's runtime versions, live configuration and upload/instantiate permissions before deploying.
 
-The approved Pokédex profile pins the Wasm tested by Tokenomy with Cosmos SDK k1 and r1 accounts. `npm run test:release` compares that checksum with the v2 artifact on disk and exercises the CLI export against a simulated node using the actual Wasm. [Approved NTAG X DNA profile](../protocol/ntag-x-dna-v2.json)
+The approved NTAG profile pins the Wasm tested by Tokenomy with Cosmos SDK k1 and r1 accounts. `npm run test:release` compares that checksum with the v2 artifact on disk and exercises the CLI export against a simulated node using the actual Wasm. [Approved NTAG X DNA profile](../protocol/ntag-x-dna-v2.json)
 
 For a tagged release, build from the committed checkout and archive `ipi_nft.wasm`, `checksums.txt` and `release.json` together. The manifest records the actual Wasm hash, pinned optimizer digest, source hashes, Git revision and dirty state. Never reuse another project's code ID, including a Card Vault code ID.
 
@@ -66,7 +66,7 @@ Verify that REST and RPC report the expected chain ID, the node is synchronized 
 
 ## 2. Upload and instantiate
 
-Query `wasm list-code` and compare the code hashes with the release manifest. If the hash already exists, inspect its instances with `wasm list-contract-by-code`. Reuse an existing collection only after the Pokédex export below verifies its identity and minter.
+Query `wasm list-code` and compare the code hashes with the release manifest. If the hash already exists, inspect its instances with `wasm list-contract-by-code`. Reuse an existing collection only after the deployment export below verifies its identity and minter.
 
 Create an unsigned collection message. The CLI requires `--chain-id` and writes it into `expected_chain_id`. If you omit the flag, the command fails without creating a file.
 
@@ -113,7 +113,7 @@ Instantiate with **no administrator**:
   --label "IPI Objects v2" --no-admin "${IPI_TX_ARGS[@]}"
 ```
 
-Confirm the transaction by hash and extract the collection address from the instantiate event. Export the verified deployment for Pokédex once the collection is live.
+Confirm the transaction by hash and extract the collection address from the instantiate event. Export the verified deployment for NFT Studio once the collection is live.
 
 ```sh
 # export IPI_NFT_COLLECTION=ipi1...  # Address from the confirmed instantiate event
@@ -127,11 +127,14 @@ The command verifies the chain, collection address, code ID, advertised checksum
 
 Keep the full export. Both `verify-deployment` and `token` validate the NTAG profile and recorded minter address when either `schemaVersion` or `profile` is present. The `verify-deployment` command also compares any recorded minter with the collection's current minter. Five-field files still work but carry no minter to compare. After a handover, export a new manifest with the new issuer before minting. Existing tokens remain readable through `token` because their original issuer is permanent.
 
-### Hand off to Pokédex
+### Hand off to NFT Studio
 
-Distribute `data/deployment.json` through a trusted operator channel. Select **NXP NTAG X DNA · P-256 · v2** and load the file with **Choose v2 collection**. For the Pokédex CLI, set `IPI_NFT_NTAG_DEPLOYMENT` to its absolute path or save it to `protocol/ntag-deployment.local.json` in the Pokédex checkout.
+1. Send the public `data/deployment.json` to the customer through a trusted channel. In NFT Studio, open **Write NFT** and select **Choose v2 collection**. For the Studio CLI, set `IPI_NFT_NTAG_DEPLOYMENT` to the absolute path or save the manifest to `protocol/ntag-deployment.local.json` in the Studio checkout.
+2. Separately, NFT Pokédex prepares a content-free chip using the existing AppKey 0 and a distinct per-chip AppKey 1. Give the customer the chip and its private `ipi-nft-ready/v1` file. Keep AppKey 0 at the factory. The private file contains the writer key and must stay out of public metadata and deployment records.
+3. In NFT Studio, select **Open chip handoff** for the private file. Confirm the token and owner, prepare and publish the metadata, then choose **Write NFT to card**. The final lock is permanent.
+4. Send the unsigned `mint.json` to the collection issuer for signing and submission with the native IPI keyring. After confirmation, select **Verify blockchain mint** with the chip present.
 
-Use **Write NFT** in Pokédex to prepare and publish the metadata, and then write the chip with its application credential. Run the exported `mint.json` with the collection issuer's native IPI keyring, confirm the transaction and use **Verify blockchain mint** with the chip present. Sections 3–5 also describe the equivalent manual metadata and transaction-message workflow.
+Sections 3–5 describe the equivalent manual metadata and transaction-message workflow.
 
 ## 3. Publish the item metadata
 

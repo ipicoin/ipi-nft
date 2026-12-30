@@ -12,7 +12,7 @@ import { vector } from "../helpers.js";
 
 const execFile = promisify(runFile);
 
-test("approved v2 Wasm and Pokédex export agree on deployment identity", async () => {
+test("approved v2 Wasm, Studio manifest and CW721 ownership agree through burn", async () => {
   const recorded = JSON.parse(readFileSync("deployments/ipi-r1-finance-37905100-1.json", "utf8"));
   const wasm = readFileSync("artifacts/ipi_nft.wasm");
   assert.equal(hashHex(wasm), POKEDEX_NTAG_PROFILE.wasmSha256);
@@ -25,6 +25,8 @@ test("approved v2 Wasm and Pokédex export agree on deployment identity", async 
   const { chainId, collection, codeId, minter, wasmSha256 } = recorded;
   const binding = { ...vector.binding, chainId, collection };
   let reportedMinter = minter;
+  let burned = false;
+  const ownerRequests: unknown[] = [];
   let admin: string | null = null;
   const server = createServer((req, res) => {
     const path = req.url ?? "";
@@ -39,13 +41,16 @@ test("approved v2 Wasm and Pokédex export agree on deployment identity", async 
       else if (query.minter) result = { data: { minter: reportedMinter } };
       else if (query.issuance) result = { data: {
         token_id: binding.tokenId, token_uri: binding.tokenUri, issuer: minter, initial_owner: vector.owner,
-        burned: false, action_sequence: "0", extension: {
+        burned, action_sequence: burned ? "2" : "1", extension: {
           protocol: PROTOCOL, metadata_sha256: binding.metadataSha256,
           binding_sha256: Buffer.from(bindingHash(binding)).toString("hex"),
           chip_public_key: Buffer.from(vector.publicKey, "hex").toString("base64"),
         },
       } };
-      else if (query.owner_of) result = { data: { owner: vector.owner } };
+      else if (query.owner_of) {
+        ownerRequests.push(query.owner_of);
+        result = { data: Buffer.from(JSON.stringify({ owner: vector.issuer, approvals: [] })).toString("base64") };
+      }
       else { res.writeHead(404).end(); return; }
     }
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
@@ -72,7 +77,17 @@ test("approved v2 Wasm and Pokédex export agree on deployment identity", async 
     assert.deepEqual(JSON.parse((await verify(output)).stdout), { verified: true, ...deployment });
     reportedMinter = vector.owner;
     await assert.rejects(verify(output), /minter does not match/);
-    assert.equal(JSON.parse((await token(output)).stdout).issuer, minter);
+    const active = JSON.parse((await token(output)).stdout);
+    assert.equal(active.issuer, minter);
+    assert.equal(active.initialOwner, vector.owner);
+    assert.equal(active.owner, vector.issuer);
+    assert.equal(active.actionSequence, "1");
+    burned = true;
+    const retired = JSON.parse((await token(output)).stdout);
+    assert.equal(retired.burned, true);
+    assert.equal(retired.owner, null);
+    assert.equal(retired.actionSequence, "2");
+    assert.deepEqual(ownerRequests, [{ token_id: binding.tokenId }]);
 
     const alternate = join(directory, "alternate.json");
     writeFileSync(alternate, JSON.stringify(deployment));

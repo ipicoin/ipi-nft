@@ -68,8 +68,14 @@ export class IpiNftClient {
   async query(message: unknown): Promise<Record<string, unknown>> {
     const encoded = encodeURIComponent(Buffer.from(JSON.stringify(message)).toString("base64"));
     const payload = await this.#get(`/cosmwasm/wasm/v1/contract/${this.deployment.collection}/smart/${encoded}`);
-    if (typeof payload.data === "string") return record(JSON.parse(Buffer.from(payload.data, "base64").toString("utf8")), "query result");
-    return record(payload.data, "query result");
+    if (typeof payload.data !== "string") return record(payload.data, "query result");
+    // The gateway can wrap the JSON in base64. Buffer alone silently drops invalid characters.
+    const bytes = Buffer.from(payload.data, "base64");
+    const encodedResult = bytes.toString("base64");
+    if (payload.data !== encodedResult && payload.data !== encodedResult.replace(/=+$/, "")) {
+      throw new Error("Invalid base64 query result");
+    }
+    return record(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)), "query result");
   }
   async checkDeployment(): Promise<void> {
     const d = this.deployment;

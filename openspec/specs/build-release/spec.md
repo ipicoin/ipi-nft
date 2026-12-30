@@ -58,5 +58,5 @@ Release verification SHALL compare the actual optimized Wasm bytes to the approv
 
 #### Scenario: Reproduction of the deployed v2 artifact
 
-- **WHEN** the optimized v2 build is verified for handoff to Pokédex
+- **WHEN** the optimized v2 build is verified for handoff to NFT Studio
 - **THEN** its SHA-256 equals the approved v2 checksum
